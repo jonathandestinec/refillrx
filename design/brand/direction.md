@@ -46,7 +46,9 @@ Family: soft window daylight, morning, low contrast, close-to-mid lens, warm.
    `checkpoint-2.md`. Shot 5 (bag by the door) has no good stock match.
    Checkpoints 2–4 are laid out together on the Design canvas
    https://claude.ai/artifact/1DvuAvYesJ9DfPxGuw3L3p (photos, grade, four
-   faces, two palettes, hero frame with face/palette tweaks). Waiting on picks.
+   faces, two palettes, hero frame with face/palette tweaks).
+   **Photos picked:** 1A, 2B, 3B, 4A, 5B, 6C (see `checkpoint-2.md`).
+   Next: pick one face and one palette.
 2. Checkpoint 3: 3–4 display faces on a real frame + 2 palettes over the photos.
 3. Checkpoint 4: one hero frame.
 4. Full Design canvas (cover, type, colour, photography, components, homepage +

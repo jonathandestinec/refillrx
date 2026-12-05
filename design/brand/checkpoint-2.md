@@ -5,7 +5,16 @@ Contact sheet (private artifact, picks are made there): https://claude.ai/artifa
 Sourced through the Unsplash API search endpoint (about 300 results across 13 queries),
 cut to three candidates per shot. Unsplash License; credit the photographer wherever a photo ships.
 
-**Status: waiting on the user's picks.**
+**Status: picked by the user (5 Dec 2026).** The grade applies to all six.
+
+| Shot | Pick | Unsplash | Photographer | Watch for |
+|---|---|---|---|---|
+| 1. Morning kitchen table | 1A | [u1QfqxhsrXQ](https://unsplash.com/photos/u1QfqxhsrXQ) | Aimee Giles | Mirrored in the hero so the left third stays quiet |
+| 2. Hands opening a pill organiser | 2B | [updXQw_ftMA](https://unsplash.com/photos/updXQw_ftMA) | Nappy | — |
+| 3. At the window with a mug | 3B | [tK5e204O1VE](https://unsplash.com/photos/tK5e204O1VE) | Toa Heftiba | Mug lettering: crop or keep it out of focus |
+| 4. Calendar with a date circled | 4A | [P1kP-BfIelI](https://unsplash.com/photos/P1kP-BfIelI) | Glen Carrie | Plain white; relies on the grade for warmth |
+| 5. Pharmacy bag by the door | 5B | [Dk7vG3MJ3hU](https://unsplash.com/photos/Dk7vG3MJ3hU) | Brando Makes Branding | Marble and flat light read as a mock-up; no keys or door |
+| 6. Older hands holding a mug | 6C | [yTEpZZ4UoWE](https://unsplash.com/photos/yTEpZZ4UoWE) | Jonathan Hunt | Glass reflections and cooler light; crop tight |
 
 ## Grade (sample shown on 1A and 2A)
 
