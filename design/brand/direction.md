@@ -44,6 +44,9 @@ Family: soft window daylight, morning, low contrast, close-to-mid lens, warm.
 1. Checkpoint 2: contact sheets per shot from Unsplash, user picks; show the
    grade + grain on one sample first. **Sheet ready, waiting on picks:** see
    `checkpoint-2.md`. Shot 5 (bag by the door) has no good stock match.
+   Checkpoints 2–4 are laid out together on the Design canvas
+   https://claude.ai/artifact/1DvuAvYesJ9DfPxGuw3L3p (photos, grade, four
+   faces, two palettes, hero frame with face/palette tweaks). Waiting on picks.
 2. Checkpoint 3: 3–4 display faces on a real frame + 2 palettes over the photos.
 3. Checkpoint 4: one hero frame.
 4. Full Design canvas (cover, type, colour, photography, components, homepage +
