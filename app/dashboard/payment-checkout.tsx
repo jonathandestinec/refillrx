@@ -53,11 +53,19 @@ export default function PaymentCheckout({ configured, failedBefore = false }: { 
         return;
       }
 
+      const stillPending = response.status === 202 || result?.status === "pending";
+      // Paystack gave a final answer (declined, abandoned or missing): that
+      // reference is spent, so the next click starts a fresh checkout instead
+      // of re-checking a payment that will never succeed.
+      const finalFailure = !stillPending && (result?.status === "failed" || result?.status === "missing");
+      if (finalFailure) setPaymentReference(null);
       setState("error");
       setMessage(
-        response.status === 202 || result?.status === "pending"
+        stillPending
           ? "Payment is still processing. Check its status again before starting another payment."
-          : result?.message ?? "We could not confirm the payment. Check its status before trying again.",
+          : finalFailure
+            ? `${result?.message ?? "The payment was not completed."} You can pay again.`
+            : result?.message ?? "We could not confirm the payment. Check its status before trying again.",
       );
     } catch {
       setState("error");

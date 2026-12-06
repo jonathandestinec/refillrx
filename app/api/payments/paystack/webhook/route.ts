@@ -2,7 +2,7 @@ import { createHmac, timingSafeEqual } from "node:crypto";
 
 import { NextResponse } from "next/server";
 
-import { verifyAndActivatePayment } from "@/lib/paystack-server";
+import { markPaymentFailed, verifyAndActivatePayment } from "@/lib/paystack-server";
 
 export const instant = false;
 
@@ -23,9 +23,16 @@ export async function POST(request: Request) {
     return NextResponse.json({ message: "Rejected." }, { status: 401 });
   }
 
-  const event = (JSON.parse(rawBody) as { event?: string; data?: { reference?: string } } | null);
+  let event: { event?: string; data?: { reference?: string } } | null;
+  try {
+    event = JSON.parse(rawBody) as typeof event;
+  } catch {
+    return NextResponse.json({ message: "Invalid payload." }, { status: 400 });
+  }
   const reference = event?.data?.reference?.trim();
 
+  // A thrown error (Paystack or Supabase unreachable) answers 500 so Paystack
+  // retries the event later; settled outcomes answer 200.
   if (event?.event === "charge.success" && reference) {
     try {
       // The webhook does not know which patient made the payment; ownership is
@@ -34,13 +41,14 @@ export async function POST(request: Request) {
       await verifyAndActivatePayment(null, reference);
     } catch (error) {
       console.error("Paystack webhook verification failed", error);
+      return NextResponse.json({ message: "Retry later." }, { status: 500 });
     }
   } else if (event?.event === "charge.failed" && reference) {
     try {
-      const { markPaymentFailed } = await import("@/lib/paystack-server");
       await markPaymentFailed(reference);
     } catch (error) {
       console.error("Paystack webhook failure marking failed", error);
+      return NextResponse.json({ message: "Retry later." }, { status: 500 });
     }
   }
 
