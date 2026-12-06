@@ -115,7 +115,7 @@
 .plan-action__foot { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 8px; }
 .plan-action__link { display: inline-flex; align-items: center; gap: 4px; font-size: 15px; font-weight: 600; color: var(--ink); }
 .plan-action__live { font-size: 12px; }
-.plan-action__live--error { color: #8a2a12; }
+.plan-action__live--offline { color: #8a2a12; }
 .plan-action--stack .start-cta { align-self: flex-start; }
 
 .payment-checkout { display: flex; flex-direction: column; gap: 10px; }
@@ -317,7 +317,7 @@
 .queue__live { display: inline-flex; align-items: center; gap: 8px; font-size: 14px; }
 .queue__live::before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: #8a8a85; }
 .queue__live--connected::before { background: var(--lime); box-shadow: 0 0 0 4px rgba(214, 244, 91, 0.2); }
-.queue__live--error::before { background: var(--coral); }
+.queue__live--offline::before { background: var(--coral); }
 .queue__list { display: flex; flex-direction: column; gap: 8px; margin: 0; padding: 0; list-style: none; }
 .queue__row {
   width: 100%; display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 14px 16px; border: 0; border-radius: 14px;

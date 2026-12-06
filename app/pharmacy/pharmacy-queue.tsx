@@ -2,7 +2,9 @@
 
 import { startTransition, useEffect, useState, type ReactNode } from "react";
 
-import { createClient } from "@/lib/supabase/client";
+import type { SupabaseClient } from "@supabase/supabase-js";
+
+import { isOlder, useLiveChannel } from "@/app/components/use-live-channel";
 import { formatDate, formatDateTime } from "@/lib/date-format";
 
 import OrderControls from "./order-controls";
@@ -34,7 +36,6 @@ export default function PharmacyQueue({ initialOrders, initialHistory, intro }: 
   const [orders, setOrders] = useState(initialOrders);
   const [selectedId, setSelectedId] = useState<string | null>(initialOrders[0]?.id ?? null);
   const [history, setHistory] = useState(initialHistory);
-  const [liveState, setLiveState] = useState<"connecting" | "connected" | "error">("connecting");
 
   // A server action re-renders this page with fresh data; client-only rows
   // (received live but not yet in a server payload) are kept alongside it.
@@ -48,61 +49,82 @@ export default function PharmacyQueue({ initialOrders, initialHistory, intro }: 
     });
   }, [initialOrders]);
 
-  useEffect(() => {
-    const supabase = createClient();
-    const loadOrder = async (orderId: string): Promise<PharmacyOrder | null> => {
-      const { data: order } = await supabase
-        .from("refill_orders")
-        .select("id, patient_id, medicine_id, status, patient_note, requested_for, requested_at, availability_confirmed, private_price_amount, private_price_currency, reviewed_at, updated_at")
-        .eq("id", orderId)
-        .maybeSingle();
-      if (!order || !openStatuses.includes(order.status)) return null;
+  const orderColumns = "id, patient_id, medicine_id, status, patient_note, requested_for, requested_at, availability_confirmed, private_price_amount, private_price_currency, reviewed_at, updated_at";
 
-      const [{ data: patient }, { data: medicine }] = await Promise.all([
-        supabase.from("profiles").select("id, full_name").eq("id", order.patient_id).maybeSingle(),
-        supabase.from("medicines").select("id, name, brand, strength, dosage_form, reference_price_ngn").eq("id", order.medicine_id).maybeSingle(),
-      ]);
+  // Adds patient and medicine details to raw order rows.
+  const withDetails = async (supabase: SupabaseClient, rows: PharmacyOrder[]) => {
+    if (rows.length === 0) return [];
+    const [{ data: patients }, { data: medicines }] = await Promise.all([
+      supabase.from("profiles").select("id, full_name").in("id", [...new Set(rows.map((row) => row.patient_id))]),
+      supabase.from("medicines").select("id, name, brand, strength, dosage_form, reference_price_ngn").in("id", [...new Set(rows.map((row) => row.medicine_id))]),
+    ]);
+    return rows.map((row) => ({
+      ...row,
+      patient: patients?.find((patient) => patient.id === row.patient_id),
+      medicine: medicines?.find((medicine) => medicine.id === row.medicine_id),
+    }));
+  };
 
-      return { ...order, patient: patient ?? undefined, medicine: medicine ?? undefined };
-    };
+  const closeOrder = (orderId: string, incoming?: Partial<PharmacyOrder>) =>
+    setOrders((current) => {
+      const existing = current.find((item) => item.id === orderId);
+      if (!existing) return current;
+      setHistory((currentHistory) => [{ ...existing, ...incoming } as PharmacyOrder, ...currentHistory.filter((item) => item.id !== orderId)].slice(0, 8));
+      return current.filter((item) => item.id !== orderId);
+    });
 
-    const channel = supabase
-      .channel("refillrx-pharmacy-queue")
+  const liveState = useLiveChannel(
+    "refillrx-pharmacy-queue",
+    (channel, supabase) => channel
       .on("postgres_changes", { event: "INSERT", schema: "public", table: "refill_orders" }, (payload) => {
-        const orderId = String(payload.new.id);
-        void loadOrder(orderId).then((order) => {
-          if (!order) return;
+        const row = payload.new as PharmacyOrder;
+        if (!openStatuses.includes(row.status)) return;
+        void withDetails(supabase, [row]).then(([order]) => {
           setOrders((current) => current.some((item) => item.id === order.id) ? current : [...current, order].sort((a, b) => a.requested_at.localeCompare(b.requested_at)));
         });
       })
       .on("postgres_changes", { event: "UPDATE", schema: "public", table: "refill_orders" }, (payload) => {
-        const orderId = String(payload.new.id);
         const incoming = payload.new as PharmacyOrder;
-        setOrders((current) => {
-          const existing = current.find((item) => item.id === orderId);
-          // Ignore out-of-order realtime events so a stale update cannot
-          // resurrect or revert an order the server already moved on from.
-          if (existing?.updated_at && incoming.updated_at && incoming.updated_at <= existing.updated_at) return current;
-          if (!openStatuses.includes(String(payload.new.status))) {
-            const completedOrder = existing;
-            if (completedOrder) setHistory((currentHistory) => [{ ...completedOrder, ...incoming } as PharmacyOrder, ...currentHistory.filter((item) => item.id !== orderId)].slice(0, 8));
-            return current.filter((item) => item.id !== orderId);
-          }
-          return current.map((item) => item.id === orderId ? { ...item, ...incoming } as PharmacyOrder : item);
-        });
+        if (!openStatuses.includes(incoming.status)) {
+          closeOrder(incoming.id, incoming);
+          return;
+        }
+        setOrders((current) => current.map((item) => {
+          if (item.id !== incoming.id) return item;
+          // Ignore out-of-order events so a stale update cannot revert an order.
+          return isOlder(incoming.updated_at, item.updated_at) ? item : { ...item, ...incoming, patient: item.patient, medicine: item.medicine };
+        }));
       })
       .on("postgres_changes", { event: "DELETE", schema: "public", table: "refill_orders" }, (payload) => {
         setOrders((current) => current.filter((item) => item.id !== String(payload.old.id)));
-      })
-      .subscribe((status) => {
-        if (status === "SUBSCRIBED") setLiveState("connected");
-        if (status === "CHANNEL_ERROR" || status === "TIMED_OUT") setLiveState("error");
+      }),
+    // Reads the open queue directly: closes orders that left it, adds new
+    // ones and refreshes the rest.
+    async (supabase) => {
+      const { data } = await supabase
+        .from("refill_orders")
+        .select(orderColumns)
+        .in("status", openStatuses)
+        .order("requested_at", { ascending: true });
+      if (!data) return;
+      const openRows = data as PharmacyOrder[];
+      const openIds = new Set(openRows.map((row) => row.id));
+      const knownIds = new Set(orders.map((order) => order.id));
+      for (const order of orders) {
+        if (!openIds.has(order.id)) {
+          const { data: closed } = await supabase.from("refill_orders").select(orderColumns).eq("id", order.id).maybeSingle();
+          closeOrder(order.id, (closed ?? undefined) as Partial<PharmacyOrder> | undefined);
+        }
+      }
+      const added = await withDetails(supabase, openRows.filter((row) => !knownIds.has(row.id)));
+      setOrders((current) => {
+        const byId = new Map(openRows.map((row) => [row.id, row]));
+        const kept = current.filter((item) => byId.has(item.id)).map((item) => ({ ...item, ...byId.get(item.id), patient: item.patient, medicine: item.medicine }));
+        const merged = [...kept, ...added.filter((order) => !kept.some((item) => item.id === order.id))];
+        return merged.sort((a, b) => a.requested_at.localeCompare(b.requested_at));
       });
-
-    return () => {
-      void supabase.removeChannel(channel);
-    };
-  }, []);
+    },
+  );
 
   // On narrow screens the ticket sits below the list, so bring it into view.
   const selectOrder = (orderId: string) => {
@@ -124,7 +146,7 @@ export default function PharmacyQueue({ initialOrders, initialHistory, intro }: 
           <div className="queue__open-head">
             <h2 id="queue-title">Open requests · {orders.length}</h2>
             <span className={`queue__live queue__live--${liveState}`}>
-              {liveState === "connected" ? "Live queue" : liveState === "error" ? "Refresh for new requests" : "Connecting…"}
+              {liveState === "connected" ? "Live queue" : liveState === "offline" ? "Checking every 25 seconds" : "Connecting…"}
             </span>
           </div>
           {orders.length ? (

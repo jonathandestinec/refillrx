@@ -10,7 +10,14 @@ import { MONTHLY_PLAN_PAYMENT_LABEL } from "@/lib/payments";
 declare global {
   interface Window {
     PaystackPop?: new () => {
-      resumeTransaction: (accessCode: string) => void;
+      resumeTransaction: (
+        accessCode: string,
+        callbacks?: {
+          onSuccess?: (transaction: { reference?: string }) => void;
+          onCancel?: () => void;
+          onError?: (error: { message?: string }) => void;
+        },
+      ) => void;
     };
   }
 }
@@ -87,10 +94,21 @@ export default function PaymentCheckout({ configured, failedBefore = false }: { 
       }
 
       setState("checkout");
-      const popup = new window.PaystackPop();
-      popup.resumeTransaction(result.accessCode);
       const reference = result.reference;
-      window.setTimeout(() => void verify(reference), 4000);
+      const popup = new window.PaystackPop();
+      // Confirm only once Paystack reports the outcome, so a patient still
+      // entering card details is never told the payment is stuck.
+      popup.resumeTransaction(result.accessCode, {
+        onSuccess: () => void verify(reference),
+        onCancel: () => {
+          setState("cancelled");
+          setMessage("Checkout closed. If you completed the payment, check its status; otherwise you can pay again.");
+        },
+        onError: (error) => {
+          setState("error");
+          setMessage(error?.message ?? "Paystack could not open checkout. Please try again.");
+        },
+      });
     } catch {
       setState("error");
       setMessage("We could not start checkout. Please try again.");
@@ -109,7 +127,7 @@ export default function PaymentCheckout({ configured, failedBefore = false }: { 
         </button>
       ) : null}
       <p className={`payment-checkout__message payment-checkout__message--${state}`} role="status" aria-live="polite">
-        {!configured ? "Test-mode payment is not connected in this environment yet. Your saved details are safe; activation will be available once checkout is configured." : message || "Secure test-mode checkout. Your plan activates only after Paystack confirms the payment."}
+        {!configured ? "Online payment is unavailable right now. Your saved details are kept, and you can pay once checkout is back." : message || "Paid securely through Paystack. Your plan activates only after Paystack confirms the payment."}
       </p>
     </div>
   );

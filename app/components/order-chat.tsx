@@ -5,7 +5,7 @@ import { useActionState, useEffect, useMemo, useRef, useState } from "react";
 import Face from "./face";
 import { markOrderMessagesRead, sendOrderMessage, type MessageState } from "@/app/actions/refill-orders";
 import { formatDateTime } from "@/lib/date-format";
-import { createClient } from "@/lib/supabase/client";
+import { useLiveChannel } from "./use-live-channel";
 
 type OrderMessage = { id: string; sender_id: string; body: string; created_at: string };
 
@@ -26,7 +26,6 @@ export default function OrderChat({
 }) {
   const [state, action, pending] = useActionState(sendOrderMessage, null as MessageState);
   const [liveMessages, setLiveMessages] = useState<OrderMessage[]>([]);
-  const [liveState, setLiveState] = useState<"connecting" | "connected" | "error">("connecting");
   const messageListRef = useRef<HTMLDivElement>(null);
   const messageInputRef = useRef<HTMLTextAreaElement>(null);
 
@@ -48,29 +47,33 @@ export default function OrderChat({
     if (messageList) messageList.scrollTop = messageList.scrollHeight;
   }, [displayedMessages.length]);
 
-  useEffect(() => {
-    const supabase = createClient();
-    const channel = supabase
-      .channel(`refillrx-chat-${orderId}`)
-      .on(
-        "postgres_changes",
-        { event: "*", schema: "public", table: "refill_order_messages", filter: `order_id=eq.${orderId}` },
-        (payload) => {
-          if (payload.eventType !== "INSERT") return;
-          const message = payload.new as OrderMessage & { order_id?: string };
-          if (message.order_id !== orderId) return;
-          setLiveMessages((current) => current.some((item) => item.id === message.id) ? current : [...current, message]);
-        },
-      )
-      .subscribe((status) => {
-        if (status === "SUBSCRIBED") setLiveState("connected");
-        if (status === "CHANNEL_ERROR" || status === "TIMED_OUT") setLiveState("error");
-      });
+  const addMessages = (incoming: OrderMessage[]) =>
+    setLiveMessages((current) => {
+      const known = new Set(current.map((item) => item.id));
+      const fresh = incoming.filter((item) => !known.has(item.id));
+      return fresh.length ? [...current, ...fresh] : current;
+    });
 
-    return () => {
-      void supabase.removeChannel(channel);
-    };
-  }, [orderId]);
+  const liveState = useLiveChannel(
+    `refillrx-chat-${orderId}`,
+    (channel) => channel.on(
+      "postgres_changes",
+      { event: "INSERT", schema: "public", table: "refill_order_messages", filter: `order_id=eq.${orderId}` },
+      (payload) => {
+        const message = payload.new as OrderMessage & { order_id?: string };
+        if (message.order_id === orderId) addMessages([message]);
+      },
+    ),
+    async (supabase) => {
+      const { data } = await supabase
+        .from("refill_order_messages")
+        .select("id, sender_id, body, created_at")
+        .eq("order_id", orderId)
+        .order("created_at", { ascending: true })
+        .limit(200);
+      if (data) addMessages(data as OrderMessage[]);
+    },
+  );
 
   useEffect(() => {
     if (!state?.success) return;
@@ -85,7 +88,7 @@ export default function OrderChat({
     <section className="order-chat" aria-labelledby={`chat-${orderId}`}>
       <div className="order-chat__heading">
         <h3 id={`chat-${orderId}`}>{title}</h3>
-        <span aria-live="polite">{liveState === "connected" ? "Private · live" : liveState === "error" ? "Private · refresh for new messages" : "Private · connecting"}</span>
+        <span aria-live="polite">{liveState === "connected" ? "Private · live" : liveState === "offline" ? "Private · checking for new messages" : "Private · connecting"}</span>
       </div>
       {displayedMessages.length ? (
         <div className="order-chat__messages" aria-live="polite" ref={messageListRef}>

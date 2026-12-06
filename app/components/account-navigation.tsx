@@ -2,11 +2,10 @@
 
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { useEffect } from "react";
 
 import BrandMark from "./brand-mark";
 import { Menu } from "./icons";
-import { createClient } from "@/lib/supabase/client";
+import { useLiveChannel } from "./use-live-channel";
 
 type AccountRole = "patient" | "pharmacist";
 
@@ -47,42 +46,17 @@ export default function AccountNavigation({
   const router = useRouter();
   const items: NavigationItem[] = navigation[role];
 
-  useEffect(() => {
-    if (!userId) return;
-    const supabase = createClient();
-    const refreshCounts = () => {
-      // Server render computes each count from policies; this refreshes the
-      // whole route payload so header badges stay exact.
-      router.refresh();
-    };
-    const channel = supabase
-      .channel(`refillrx-badges-${role}-${userId}`)
-      .on(
-        "postgres_changes",
-        { event: "INSERT", schema: "public", table: "notifications", filter: `patient_id=eq.${userId}` },
-        refreshCounts,
-      )
-      .on(
-        "postgres_changes",
-        { event: "UPDATE", schema: "public", table: "notifications", filter: `patient_id=eq.${userId}` },
-        () => refreshCounts(),
-      )
-      .on(
-        "postgres_changes",
-        { event: "INSERT", schema: "public", table: "refill_order_messages" },
-        refreshCounts,
-      )
-      .on(
-        "postgres_changes",
-        { event: "UPDATE", schema: "public", table: "refill_order_messages" },
-        () => refreshCounts(),
-      )
-      .subscribe();
-
-    return () => {
-      void supabase.removeChannel(channel);
-    };
-  }, [userId, role, router]);
+  // Server render computes each count from policies; refreshing the route
+  // payload keeps the header badges exact.
+  useLiveChannel(
+    userId ? `refillrx-badges-${role}-${userId}` : null,
+    (channel) => channel
+      .on("postgres_changes", { event: "INSERT", schema: "public", table: "notifications", filter: `patient_id=eq.${userId}` }, () => router.refresh())
+      .on("postgres_changes", { event: "UPDATE", schema: "public", table: "notifications", filter: `patient_id=eq.${userId}` }, () => router.refresh())
+      .on("postgres_changes", { event: "INSERT", schema: "public", table: "refill_order_messages" }, () => router.refresh())
+      .on("postgres_changes", { event: "UPDATE", schema: "public", table: "refill_order_messages" }, () => router.refresh()),
+    () => router.refresh(),
+  );
 
   const totalUnread = unreadMessages + unreadNotifications;
   const badgeFor = (item: NavigationItem) => {

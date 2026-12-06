@@ -1,5 +1,6 @@
 "use client";
 
+import { useRouter } from "next/navigation";
 import { useActionState, useEffect } from "react";
 
 import { ArrowUpRight } from "@/app/components/icons";
@@ -35,12 +36,16 @@ const today = getDateInputValue(new Date());
 export default function NewPlanForm({ medicines, onSuccess }: { medicines: MedicineOption[]; onSuccess?: () => void }) {
   const [state, action, pending] = useActionState(saveRefillPlanDraft, initialState);
 
-  // In the dashboard modal a saved draft means the next step is payment on the
-  // dashboard itself, so the modal hands control back to its owner. The
-  // standalone page keeps the saved message instead.
+  const router = useRouter();
+
+  // A saved draft means the next step is payment, which lives on the
+  // dashboard: the modal hands control back to its owner, and the standalone
+  // page goes there.
   useEffect(() => {
-    if (state?.success && onSuccess) onSuccess();
-  }, [state, onSuccess]);
+    if (!state?.success) return;
+    if (onSuccess) onSuccess();
+    else router.push("/dashboard");
+  }, [state, onSuccess, router]);
 
   return (
     <form className="plan-form" action={action}>

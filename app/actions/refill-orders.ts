@@ -4,7 +4,7 @@ import { redirect } from "next/navigation";
 
 import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { getPharmacistId, logNotification, notifyUser } from "@/lib/push-server";
+import { notifyAndLog } from "@/lib/push-server";
 import { addDaysToDate, scheduleRefillReminder } from "@/lib/refill-reminders";
 
 export type RefillOrderState = { message?: string; success?: boolean; order?: { status: string; private_price_amount: number | null; private_price_currency: string; updated_at?: string } | null } | null;
@@ -76,22 +76,12 @@ export async function requestRefill(
 
   // Let the pharmacist know a request just landed in the queue.
   const { data: medicine } = await supabase.from("medicines").select("name, strength").eq("id", plan.medicine_id).maybeSingle();
-  const pharmacistId = await getPharmacistId();
-  if (pharmacistId) {
-    await notifyUser(pharmacistId, {
-      title: "New refill request",
-      body: `${medicine?.name ?? "A medicine"} refill request is waiting in the Mani queue.`,
-      url: "/pharmacy",
-    });
-    const admin = createAdminClient();
-    await logNotification(admin, {
-      userId: pharmacistId,
-      type: "order_update",
-      title: "New refill request",
-      body: `${medicine?.name ?? "A medicine"} refill request is waiting in the Mani queue.`,
-      url: "/pharmacy",
-    });
-  }
+  await notifyAndLog({ pharmacist: true }, {
+    type: "order_update",
+    title: "New refill request",
+    body: `${medicine?.name ?? "A medicine"} refill request is waiting in the Mani queue.`,
+    url: "/pharmacy",
+  });
 
   // Return the created order so the client can show "Request sent" without
   // waiting for a realtime event.
@@ -131,6 +121,49 @@ const statusNotificationTitles: Record<RefillOrderStatus, string> = {
 async function loadActorProfile(supabase: Awaited<ReturnType<typeof createClient>>, userId: string) {
   const { data: profile } = await supabase.from("profiles").select("role").eq("id", userId).maybeSingle();
   return profile?.role ?? null;
+}
+
+// After a collection the plan's next refill date moves forward one cycle and
+// the next reminder is scheduled. This runs with the service role because
+// patients and pharmacists cannot write refill_plans directly. A failure is
+// logged, not thrown: the collection itself is already recorded.
+async function advancePlanAfterCollection(planId: string, patientId: string) {
+  try {
+    const admin = createAdminClient();
+    const { data: plan, error: planLookupError } = await admin
+      .from("refill_plans")
+      .select("id, patient_id, next_refill_date, frequency_days, reminder_days")
+      .eq("id", planId)
+      .eq("patient_id", patientId)
+      .maybeSingle<{ id: string; patient_id: string; next_refill_date: string; frequency_days: number; reminder_days: number | null }>();
+    if (planLookupError || !plan) {
+      console.error("Completed refill plan lookup failed", planLookupError);
+      return;
+    }
+    const nextRefillDate = addDaysToDate(plan.next_refill_date, plan.frequency_days);
+    if (!nextRefillDate) {
+      console.error("Completed refill plan has an invalid next refill date", { planId: plan.id });
+      return;
+    }
+    const { error: planUpdateError } = await admin
+      .from("refill_plans")
+      .update({ next_refill_date: nextRefillDate, updated_at: new Date().toISOString() })
+      .eq("id", plan.id)
+      .eq("patient_id", plan.patient_id);
+    if (planUpdateError) {
+      console.error("Next refill date update failed", planUpdateError);
+      return;
+    }
+    const reminderError = await scheduleRefillReminder(admin, {
+      patientId: plan.patient_id,
+      planId: plan.id,
+      nextRefillDate,
+      reminderDays: plan.reminder_days ?? 3,
+    });
+    if (reminderError) console.error("Next refill reminder scheduling failed", reminderError);
+  } catch (error) {
+    console.error("Advancing the plan after collection failed", { planId, message: error instanceof Error ? error.message : String(error) });
+  }
 }
 
 export async function updateRefillOrderStatus(
@@ -183,52 +216,11 @@ export async function updateRefillOrderStatus(
   if (existingOrder.patient_id) {
     const body = statusPushCopy[nextStatus] ?? "There is an update about your refill.";
     const title = statusNotificationTitles[nextStatus];
-    await notifyUser(existingOrder.patient_id, { title, body, url: "/dashboard" });
-    const admin = createAdminClient();
-    await logNotification(admin, {
-      userId: existingOrder.patient_id,
-      type: "order_update",
-      title,
-      body,
-      url: "/dashboard",
-    });
+    await notifyAndLog({ userId: existingOrder.patient_id }, { type: "order_update", title, body, url: "/dashboard" });
   }
 
   if (nextStatus === "completed" && existingOrder.plan_id) {
-    const admin = createAdminClient();
-    const { data: plan, error: planLookupError } = await admin
-      .from("refill_plans")
-      .select("id, patient_id, next_refill_date, frequency_days, reminder_days")
-      .eq("id", existingOrder.plan_id)
-      .eq("patient_id", existingOrder.patient_id)
-      .maybeSingle<{ id: string; patient_id: string; next_refill_date: string; frequency_days: number; reminder_days: number | null }>();
-
-    if (planLookupError || !plan) {
-      console.error("Completed refill plan lookup failed", planLookupError);
-    } else {
-      const nextRefillDate = addDaysToDate(plan.next_refill_date, plan.frequency_days);
-      if (!nextRefillDate) {
-        console.error("Completed refill plan has an invalid next refill date", { planId: plan.id });
-      } else {
-        const { error: planUpdateError } = await admin
-          .from("refill_plans")
-          .update({ next_refill_date: nextRefillDate, updated_at: new Date().toISOString() })
-          .eq("id", plan.id)
-          .eq("patient_id", plan.patient_id);
-
-        if (planUpdateError) {
-          console.error("Next refill date update failed", planUpdateError);
-        } else {
-          const reminderError = await scheduleRefillReminder(admin, {
-            patientId: plan.patient_id,
-            planId: plan.id,
-            nextRefillDate,
-            reminderDays: plan.reminder_days ?? 3,
-          });
-          if (reminderError) console.error("Next refill reminder scheduling failed", reminderError);
-        }
-      }
-    }
+    await advancePlanAfterCollection(existingOrder.plan_id, existingOrder.patient_id);
   }
   return {
     message: nextStatus === "completed" ? "Refill marked collected." : "Order status updated.",
@@ -307,15 +299,7 @@ export async function reviewRefillOrder(
       ? "Mani confirmed availability and set a private price on your refill."
       : "Mani could not source this medicine. Your request was cancelled; message Mani for alternatives.";
     const reviewTitle = availability === "confirmed" ? "Availability confirmed" : "Medicine unavailable";
-    await notifyUser(order.patient_id, { title: reviewTitle, body, url: "/dashboard" });
-    const admin = createAdminClient();
-    await logNotification(admin, {
-      userId: order.patient_id,
-      type: "order_update",
-      title: reviewTitle,
-      body,
-      url: "/dashboard",
-    });
+    await notifyAndLog({ userId: order.patient_id }, { type: "order_update", title: reviewTitle, body, url: "/dashboard" });
   }
 
   const reviewedStatus = Boolean(updates.status) ? (updates.status as string) : order.status;
@@ -361,29 +345,11 @@ export async function sendOrderMessage(
   // on the order, and the pharmacist is the pharmacy's single pharmacist.
   const { data: order } = await supabase.from("refill_orders").select("patient_id").eq("id", orderId).maybeSingle();
   if (order) {
-    const admin = createAdminClient();
     const preview = body.length > 90 ? `${body.slice(0, 90)}…` : body;
     if (senderId !== order.patient_id) {
-      await notifyUser(order.patient_id, { title: "New message from Mani", body: preview, url: "/dashboard/messages" });
-      await logNotification(admin, {
-        userId: order.patient_id,
-        type: "message",
-        title: "New message from Mani",
-        body: preview,
-        url: "/dashboard/messages",
-      });
+      await notifyAndLog({ userId: order.patient_id }, { type: "message", title: "New message from Mani", body: preview, url: "/dashboard/messages" });
     } else {
-      const pharmacistId = await getPharmacistId();
-      if (pharmacistId) {
-        await notifyUser(pharmacistId, { title: "New patient message", body: preview, url: "/pharmacy/messages" });
-        await logNotification(admin, {
-          userId: pharmacistId,
-          type: "message",
-          title: "New patient message",
-          body: preview,
-          url: "/pharmacy/messages",
-        });
-      }
+      await notifyAndLog({ pharmacist: true, excludeUserId: senderId }, { type: "message", title: "New patient message", body: preview, url: "/pharmacy/messages" });
     }
   }
 

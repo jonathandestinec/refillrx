@@ -38,7 +38,7 @@ export default async function DashboardPage() {
 
   const { data: activePlansData } = await supabase
     .from("refill_plans")
-    .select("id, medicine_id, frequency_days, next_refill_date, reminder_days, status")
+    .select("id, draft_id, medicine_id, frequency_days, next_refill_date, reminder_days, status")
     .eq("patient_id", claims.sub)
     .eq("status", "active")
     .order("updated_at", { ascending: false });
@@ -65,13 +65,18 @@ export default async function DashboardPage() {
     if (order.plan_id && !activeOrderByPlan.has(order.plan_id)) activeOrderByPlan.set(order.plan_id, order);
   }
 
-  const { data: draft } = await supabase
+  // The latest saved draft still waiting for payment. Drafts are kept after
+  // payment (verification re-runs look them up), so one that already became
+  // an active plan is not shown again; expired drafts cannot be paid for.
+  const { data: latestDraft } = await supabase
     .from("refill_plan_drafts")
     .select("id, medicine_id, frequency_days, next_refill_date, expires_at")
     .eq("patient_id", claims.sub)
+    .gt("expires_at", new Date().toISOString())
     .order("created_at", { ascending: false })
     .limit(1)
     .maybeSingle();
+  const draft = latestDraft && !activePlans.some((plan) => plan.draft_id === latestDraft.id) ? latestDraft : null;
 
   const { data: draftMedicine } = draft
     ? await supabase

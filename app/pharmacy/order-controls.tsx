@@ -4,7 +4,7 @@ import { startTransition, useActionState, useEffect, useState } from "react";
 
 import { ArrowUpRight } from "@/app/components/icons";
 import { reviewRefillOrder, updateRefillOrderStatus, type OrderStatusState } from "@/app/actions/refill-orders";
-import { createClient } from "@/lib/supabase/client";
+import { isOlder, useLiveChannel } from "@/app/components/use-live-channel";
 
 type OrderControlsProps = {
   orderId: string;
@@ -53,36 +53,39 @@ export default function OrderControls({ orderId, status, availabilityConfirmed, 
     }
   }, [statusState]);
 
-  useEffect(() => {
-    const supabase = createClient();
-    const channel = supabase
-      .channel(`refillrx-pharmacy-order-${orderId}`)
-      .on(
-        "postgres_changes",
-        { event: "*", schema: "public", table: "refill_orders", filter: `id=eq.${orderId}` },
-        (payload) => {
-          if (payload.eventType === "DELETE") return;
-          const order = payload.new as { status?: string; availability_confirmed?: boolean; private_price_amount?: number | null; reviewed_at?: string | null; updated_at?: string | null };
-          setLiveOrder((current) => {
-            // Realtime can replay events out of order; a stale event must not
-            // revert an order the pharmacist has already moved on from.
-            if (current.updatedAt && order.updated_at && order.updated_at <= current.updatedAt) return current;
-            return {
-              status: order.status ?? current.status,
-              availabilityConfirmed: order.availability_confirmed ?? current.availabilityConfirmed,
-              privatePriceAmount: order.private_price_amount ?? null,
-              reviewedAt: order.reviewed_at ?? current.reviewedAt,
-              updatedAt: order.updated_at ?? current.updatedAt,
-            };
-          });
-        },
-      )
-      .subscribe();
+  type OrderRow = { status?: string; availability_confirmed?: boolean; private_price_amount?: number | null; reviewed_at?: string | null; updated_at?: string | null };
+  const applyOrder = (order: OrderRow, force = false) =>
+    setLiveOrder((current) => {
+      // Realtime can replay events out of order; a stale event must not
+      // revert an order the pharmacist has already moved on from.
+      if (!force && isOlder(order.updated_at, current.updatedAt)) return current;
+      return {
+        status: order.status ?? current.status,
+        availabilityConfirmed: order.availability_confirmed ?? current.availabilityConfirmed,
+        privatePriceAmount: order.private_price_amount ?? null,
+        reviewedAt: order.reviewed_at ?? current.reviewedAt,
+        updatedAt: order.updated_at ?? current.updatedAt,
+      };
+    });
 
-    return () => {
-      void supabase.removeChannel(channel);
-    };
-  }, [orderId, status]);
+  useLiveChannel(
+    `refillrx-pharmacy-order-${orderId}`,
+    (channel) => channel.on(
+      "postgres_changes",
+      { event: "*", schema: "public", table: "refill_orders", filter: `id=eq.${orderId}` },
+      (payload) => {
+        if (payload.eventType !== "DELETE") applyOrder(payload.new as OrderRow);
+      },
+    ),
+    async (supabase) => {
+      const { data } = await supabase
+        .from("refill_orders")
+        .select("status, availability_confirmed, private_price_amount, reviewed_at, updated_at")
+        .eq("id", orderId)
+        .maybeSingle();
+      if (data) applyOrder(data, true);
+    },
+  );
 
   const nextStatus = liveOrder.status === "requested" ? "reviewing" : liveOrder.status === "reviewing" ? "ready" : "completed";
   const nextLabel = liveOrder.status === "requested" ? "Start review" : liveOrder.status === "reviewing" ? "Mark ready for pickup" : "Mark collected";
