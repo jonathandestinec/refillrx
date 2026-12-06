@@ -4,6 +4,7 @@ import Link from "next/link";
 import { MONTHLY_PLAN_PAYMENT_LABEL } from "@/lib/payments";
 
 import AppPills from "./components/home/app-pills";
+import ChatThread from "./components/home/chat-thread";
 import HomeNav from "./components/home/home-nav";
 import HowItWorks from "./components/home/how-it-works";
 import InstallCard from "./components/home/install-button";
@@ -19,19 +20,20 @@ const heroPeople = [
 ];
 
 // Floating circles around the "Refills with Mani" headline. Positions are
-// percentages of the stage; photos are faces, the rest plain colour.
+// percentages of the stage; photos are faces, the rest plain colour. `m` is
+// the phone placement above and below the headline; null hides the orb there.
 const orbs = [
-  { left: 3, top: 68, size: 10, color: "#eccd52", blur: 8, opacity: 0.7, d: 8, l: 0, x: 5, y: -12 },
-  { left: 53, top: 1, size: 6, color: "#f2a6e6", d: 11, l: -3, x: -6, y: 10 },
-  { left: 91, top: 63, size: 6, color: "#eccd52", blur: 6, opacity: 0.7, d: 9, l: -5, x: 8, y: -8 },
-  { left: 56, top: 36, size: 10, color: "#f2a6e6", d: 12, l: -2, x: -4, y: -14 },
-  { left: 6, top: 16, size: 17, photo: "/photos/people-blue.jpg", focus: "50% 18%", zoom: 1.7, soft: "blur(7px) saturate(.55) brightness(.75)", opacity: 0.85, d: 10, l: -6, x: 6, y: 12 },
-  { left: 35, top: 2, size: 15, photo: "/photos/face-rose.jpg", d: 13, l: -1, x: -8, y: -10 },
-  { left: 59, top: 9, size: 16, photo: "/photos/face-red.jpg", d: 9.5, l: -4, x: 4, y: 14 },
-  { left: 81, top: 18, size: 15, photo: "/photos/people-purple.jpg", focus: "50% 22%", zoom: 1.8, soft: "blur(7px) saturate(.55) brightness(.75)", opacity: 0.85, d: 11.5, l: -7, x: -6, y: -12 },
-  { left: 19, top: 57, size: 16, photo: "/photos/people-yellow.jpg", focus: "50% 24%", zoom: 1.7, soft: "blur(3px) saturate(.75) brightness(.88)", d: 10.5, l: -2.5, x: 7, y: 9 },
-  { left: 41, top: 66, size: 15, photo: "/photos/face-gold.jpg", d: 12.5, l: -5.5, x: -5, y: -9 },
-  { left: 72, top: 58, size: 16, photo: "/photos/people-pink.jpg", focus: "42% 20%", zoom: 1.9, soft: "blur(3px) saturate(.75) brightness(.88)", d: 8.5, l: -3.5, x: 5, y: 11 },
+  { left: 3, top: 68, size: 10, color: "#eccd52", blur: 8, opacity: 0.7, d: 8, l: 0, x: 5, y: -12, m: { left: 43, top: 86, size: 10 } },
+  { left: 53, top: 1, size: 6, color: "#f2a6e6", d: 11, l: -3, x: -6, y: 10, m: { left: 41, top: 9, size: 8 } },
+  { left: 91, top: 63, size: 6, color: "#eccd52", blur: 6, opacity: 0.7, d: 9, l: -5, x: 8, y: -8, m: null },
+  { left: 56, top: 36, size: 10, color: "#f2a6e6", d: 12, l: -2, x: -4, y: -14, m: { left: 2, top: 93, size: 6 } },
+  { left: 6, top: 16, size: 17, photo: "/photos/people-blue.jpg", focus: "50% 18%", zoom: 1.7, soft: "blur(7px) saturate(.55) brightness(.75)", opacity: 0.85, d: 10, l: -6, x: 6, y: 12, m: null },
+  { left: 35, top: 2, size: 15, photo: "/photos/face-rose.jpg", d: 13, l: -1, x: -8, y: -10, m: { left: 4, top: 3, size: 27 } },
+  { left: 59, top: 9, size: 16, photo: "/photos/face-red.jpg", d: 9.5, l: -4, x: 4, y: 14, m: { left: 64, top: 1, size: 29 } },
+  { left: 81, top: 18, size: 15, photo: "/photos/people-purple.jpg", focus: "50% 22%", zoom: 1.8, soft: "blur(7px) saturate(.55) brightness(.75)", opacity: 0.85, d: 11.5, l: -7, x: -6, y: -12, m: null },
+  { left: 19, top: 57, size: 16, photo: "/photos/people-yellow.jpg", focus: "50% 24%", zoom: 1.7, soft: "blur(3px) saturate(.75) brightness(.88)", d: 10.5, l: -2.5, x: 7, y: 9, m: { left: 62, top: 71, size: 27 } },
+  { left: 41, top: 66, size: 15, photo: "/photos/face-gold.jpg", d: 12.5, l: -5.5, x: -5, y: -9, m: { left: 8, top: 73, size: 27 } },
+  { left: 72, top: 58, size: 16, photo: "/photos/people-pink.jpg", focus: "42% 20%", zoom: 1.9, soft: "blur(3px) saturate(.75) brightness(.88)", d: 8.5, l: -3.5, x: 5, y: 11, m: null },
 ];
 
 const footerLinks = [
@@ -50,22 +52,6 @@ function StartCta({ light = false, href = "/sign-up", label = "Start a refill pl
       <span className="start-cta__arrow">{icon ?? <Capsule />}</span>
     </Link>
   );
-}
-
-function Face() {
-  return (
-    <svg viewBox="0 0 64 64" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round">
-      <circle cx="24" cy="28" r="2.2" fill="currentColor" stroke="none" />
-      <circle cx="40" cy="28" r="2.2" fill="currentColor" stroke="none" />
-      <path d="M20 21c2-2 5-2.6 8-1.6M44 21c-2-2-5-2.6-8-1.6" />
-      <path d="M32 30v8h-3" />
-      <path d="M23 44c5 4 13 4 18 0" />
-    </svg>
-  );
-}
-
-function Tail() {
-  return <svg className="bubble__tail" viewBox="0 0 26 34" aria-hidden="true"><path d="M26 0L0 17l26 17z" fill="currentColor" /></svg>;
 }
 
 export default function Home() {
@@ -109,7 +95,7 @@ export default function Home() {
         <div className="mani__stage">
           {orbs.map((orb, index) => (
             <span
-              className="mani__orb"
+              className={`mani__orb${orb.m ? "" : " mani__orb--off"}`}
               aria-hidden="true"
               key={index}
               style={{
@@ -125,6 +111,7 @@ export default function Home() {
                 ["--l" as string]: `${orb.l}s`,
                 ["--x" as string]: `${orb.x}px`,
                 ["--y" as string]: `${orb.y}px`,
+                ...(orb.m && { ["--ml" as string]: `${orb.m.left}%`, ["--mt" as string]: `${orb.m.top}%`, ["--mw" as string]: `${orb.m.size}%` }),
               }}
             />
           ))}
@@ -138,7 +125,7 @@ export default function Home() {
         </div>
         <div className="mani__foot">
           <p>Built with Mani, a community pharmacy in Benin City, for people who collect the same medicines every month.</p>
-          <StartCta light href="#how" label="See how it works" icon={<ArrowUpRight />} />
+          <StartCta light />
         </div>
       </section>
 
@@ -151,16 +138,7 @@ export default function Home() {
           <h2 id="chat-title">Questions about a refill? Ask Mani in the app.</h2>
           <Link className="chat__link" href="/dashboard/messages">Chat with Mani<span><ArrowUpRight size={18} /></span></Link>
         </div>
-        <div className="chat__thread" role="group" aria-label="Example conversation">
-          <div className="chat__row chat__row--me">
-            <div className="chat__face" aria-hidden="true"><Face /></div>
-            <p className="bubble"><Tail /><span className="bubble__who">You</span>Can I collect my refill after work today?</p>
-          </div>
-          <div className="chat__row chat__row--mani">
-            <p className="bubble"><Tail /><span className="bubble__who">Mani, Benin City</span>Yes. It’s ready, and we’re open until 7 pm.</p>
-            <div className="chat__face chat__face--mark" aria-hidden="true">M</div>
-          </div>
-        </div>
+        <ChatThread />
         <p className="chat__note">Example conversation. Messages go to the pharmacy team at Mani, Benin City.</p>
       </section>
 

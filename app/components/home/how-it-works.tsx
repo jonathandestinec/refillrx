@@ -1,7 +1,7 @@
 "use client";
 
 import Image from "next/image";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 const steps = [
   {
@@ -56,13 +56,40 @@ function StepIcon({ size, children }: { size: number; children: React.ReactNode 
   );
 }
 
-/** Four tabs over one card: the step's title, its photo and an example update. */
+/**
+ * Four tabs over one card: the step's title, its photo and an example update.
+ * While the section is on screen the tabs advance on their own, until someone
+ * picks a tab.
+ */
 export default function HowItWorks() {
-  const [active, setActive] = useState(2);
+  const [active, setActive] = useState(0);
+  const [manual, setManual] = useState(false);
+  const root = useRef<HTMLElement>(null);
   const step = steps[active];
 
+  useEffect(() => {
+    if (manual || window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    let visible = !("IntersectionObserver" in window);
+    const observer = visible ? null : new IntersectionObserver((entries) => {
+      visible = entries.some((entry) => entry.isIntersecting);
+    }, { threshold: 0.35 });
+    if (observer && root.current) observer.observe(root.current);
+    const timer = setInterval(() => {
+      if (visible) setActive((index) => (index + 1) % steps.length);
+    }, 3400);
+    return () => {
+      clearInterval(timer);
+      observer?.disconnect();
+    };
+  }, [manual]);
+
+  const pick = (index: number) => {
+    setManual(true);
+    setActive(index);
+  };
+
   return (
-    <section className="how" id="how" aria-labelledby="how-title">
+    <section className="how" id="how" aria-labelledby="how-title" ref={root}>
       <div className="how__tabs" role="tablist" aria-label="Refill steps">
         {steps.map((item, index) => (
           <div className="how__tab-wrap" key={item.key}>
@@ -75,11 +102,11 @@ export default function HowItWorks() {
               aria-selected={index === active}
               aria-label={item.label}
               tabIndex={index === active ? 0 : -1}
-              onClick={() => setActive(index)}
+              onClick={() => pick(index)}
               onKeyDown={(event) => {
                 if (event.key !== "ArrowRight" && event.key !== "ArrowLeft") return;
                 const next = (index + (event.key === "ArrowRight" ? 1 : steps.length - 1)) % steps.length;
-                setActive(next);
+                pick(next);
                 document.getElementById(`how-tab-${steps[next].key}`)?.focus();
               }}
             >
@@ -94,7 +121,7 @@ export default function HowItWorks() {
           <span className="how__word">RefillRx</span>
           <span className="how__chip">How it works</span>
         </div>
-        <h2 id="how-title" aria-live="polite">{step.title}</h2>
+        <h2 id="how-title" aria-live={manual ? "polite" : "off"}>{step.title}</h2>
         <div className="how__photo">
           <Image src={step.photo} alt={step.alt} fill sizes="(max-width: 760px) 100vw, 620px" style={{ objectPosition: step.focus }} />
           <div className="how__note">
