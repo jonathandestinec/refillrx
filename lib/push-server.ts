@@ -10,6 +10,14 @@ type PushPayload = {
 
 type SupabaseClient = ReturnType<typeof createAdminClient>;
 
+/**
+ * Push services hold "normal" urgency messages while an Android phone is idle
+ * and deliver them when it wakes, so the app looked like it had to be open.
+ * Order updates, chat replies and reminders are time-sensitive: send them as
+ * high urgency, and drop them if they cannot be delivered within a day.
+ */
+export const pushOptions = { urgency: "high", TTL: 60 * 60 * 24 } as const;
+
 export async function notifyUser(userId: string, payload: PushPayload) {
   const publicKey = process.env.NEXT_PUBLIC_VAPID_PUBLIC_KEY;
   const privateKey = process.env.VAPID_PRIVATE_KEY;
@@ -33,6 +41,7 @@ export async function notifyUser(userId: string, payload: PushPayload) {
       await webpush.sendNotification(
         { endpoint: subscription.endpoint, keys: { p256dh: subscription.p256dh, auth: subscription.auth } },
         JSON.stringify(payload),
+        pushOptions,
       );
     } catch (sendError) {
       const statusCode = sendError && typeof sendError === "object" && "statusCode" in sendError ? sendError.statusCode : null;

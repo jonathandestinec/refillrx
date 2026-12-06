@@ -2,6 +2,7 @@ import webpush from "web-push";
 import { NextResponse } from "next/server";
 
 import { createAdminClient } from "@/lib/supabase/admin";
+import { pushOptions } from "@/lib/push-server";
 import { emailConfigured, sendEmail } from "@/lib/resend-server";
 
 function authorized(request: Request) {
@@ -66,6 +67,7 @@ export async function GET(request: Request) {
           await webpush.sendNotification(
             { endpoint: subscription.endpoint, keys: { p256dh: subscription.p256dh, auth: subscription.auth } },
             JSON.stringify({ title: notification.title, body: notification.body, url: notification.data?.url ?? "/dashboard" }),
+            pushOptions,
           );
           delivered = true;
         } catch (sendError) {
