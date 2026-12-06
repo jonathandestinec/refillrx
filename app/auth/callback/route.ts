@@ -1,16 +1,10 @@
 import { type NextRequest, NextResponse } from "next/server";
 
+import { hasRecoverySession } from "@/lib/supabase/recovery";
 import { createClient } from "@/lib/supabase/server";
 
 function getSafeNextPath(value: string | null) {
   return value?.startsWith("/") && !value.startsWith("//") && !value.includes("\\") ? value : "/dashboard";
-}
-
-type AuthMethod = { method?: string };
-
-/** True when the session was opened by a password reset link. */
-function isRecovery(amr: unknown) {
-  return Array.isArray(amr) && amr.some((entry: AuthMethod | string) => (typeof entry === "string" ? entry : entry?.method) === "recovery");
 }
 
 export async function GET(request: NextRequest) {
@@ -20,6 +14,10 @@ export async function GET(request: NextRequest) {
   if (code) {
     const supabase = await createClient();
     const { error } = await supabase.auth.exchangeCodeForSession(code);
+
+    if (error && (await hasRecoverySession(supabase))) {
+      return NextResponse.redirect(new URL("/reset-password", request.url));
+    }
 
     if (error) {
       const recovering = nextPath === "/reset-password";
@@ -35,8 +33,7 @@ export async function GET(request: NextRequest) {
 
     // A reset link always lands on the new-password form, even when Supabase
     // fell back to its default redirect and dropped our next path.
-    const { data } = await supabase.auth.getClaims();
-    if (isRecovery(data?.claims?.amr)) nextPath = "/reset-password";
+    if (await hasRecoverySession(supabase)) nextPath = "/reset-password";
   }
 
   return NextResponse.redirect(new URL(nextPath, request.url));
