@@ -45,15 +45,15 @@ export async function notifyUser(userId: string, payload: PushPayload) {
   }));
 }
 
-// The MVP has a single pharmacy with one pharmacist. Workflow code resolves
-// the receiving pharmacist this way instead of storing per-order assignment.
-export async function getPharmacistId(excludeUserId?: string) {
+// Mani is one pharmacy that may have several pharmacist accounts; every one of
+// them sees the shared queue, so pharmacy-side alerts go to all of them.
+export async function getPharmacistIds(excludeUserId?: string) {
   const admin = createAdminClient();
-  const query = admin.from("profiles").select("id").eq("role", "pharmacist").limit(1);
-  const { data } = excludeUserId
-    ? await query.neq("id", excludeUserId).maybeSingle<{ id: string }>()
-    : await query.maybeSingle<{ id: string }>();
-  return data?.id ?? null;
+  let query = admin.from("profiles").select("id").eq("role", "pharmacist");
+  if (excludeUserId) query = query.neq("id", excludeUserId);
+  const { data, error } = await query.returns<{ id: string }[]>();
+  if (error) console.error("Pharmacist lookup failed", { code: error.code, message: error.message });
+  return (data ?? []).map((row) => row.id);
 }
 
 // Records a notification row for activity logging and in-app history. Refill
@@ -75,5 +75,30 @@ export async function logNotification(
   });
   if (error) {
     console.error("Notification logging failed", { code: error.code, message: error.message });
+  }
+}
+
+type Recipient = { userId: string } | { pharmacist: true; excludeUserId?: string };
+
+/**
+ * Sends a push and records the in-app notification for one recipient. It
+ * never throws: the order or message that triggered it is already saved, so
+ * a missing VAPID key, push outage or admin-client problem must not turn that
+ * success into an error for the person who acted.
+ */
+export async function notifyAndLog(
+  recipient: Recipient,
+  rec: { title: string; body: string; type: "order_update" | "message"; url: string },
+) {
+  try {
+    const userIds = "userId" in recipient ? [recipient.userId] : await getPharmacistIds(recipient.excludeUserId);
+    if (userIds.length === 0) return;
+    const admin = createAdminClient();
+    await Promise.all(userIds.map(async (userId) => {
+      await notifyUser(userId, { title: rec.title, body: rec.body, url: rec.url });
+      await logNotification(admin, { userId, ...rec });
+    }));
+  } catch (error) {
+    console.error("Notification side effect failed", { type: rec.type, message: error instanceof Error ? error.message : String(error) });
   }
 }

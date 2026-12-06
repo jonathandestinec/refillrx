@@ -1,10 +1,10 @@
-const CACHE_NAME = "refillrx-shell-v3";
+const CACHE_NAME = "refillrx-shell-v5";
 const IS_DEVELOPMENT =
   new URL(self.location.href).searchParams.has("dev") ||
   self.location.hostname === "localhost" ||
   self.location.hostname === "127.0.0.1";
 // Pages and assets that make sense with no connection at all.
-const APP_SHELL = ["/", "/offline", "/manifest.webmanifest", "/icons/refillrx.svg"];
+const APP_SHELL = ["/", "/offline", "/manifest.webmanifest", "/icons/refillrx.svg", "/icons/refillrx-192.png", "/photos/pill-organiser.jpg"];
 
 self.addEventListener("install", (event) => {
   event.waitUntil(
@@ -24,7 +24,7 @@ self.addEventListener("activate", (event) => {
   );
 });
 
-// Static assets (Next build output, icons, doodles) are served cache-first:
+// Static assets (Next build output, icons, photos) are served cache-first:
 // they are content-hashed by Next, so a hashed miss recomputes safely.
 // Pages use network-first with a cache fallback so a visited page stays readable
 // offline; anything else goes to the offline fallback.
@@ -40,7 +40,7 @@ self.addEventListener("fetch", (event) => {
   const isStaticAsset =
     url.pathname.startsWith("/_next/static/") ||
     url.pathname.startsWith("/icons/") ||
-    url.pathname.startsWith("/doodles/") ||
+    url.pathname.startsWith("/photos/") ||
     /\.(svg|png|jpg|jpeg|webp|woff2|css|js)$/.test(url.pathname);
 
   // Account areas can contain order, payment, and chat data: the plan
@@ -82,7 +82,7 @@ self.addEventListener("push", (event) => {
   const title = data.title || "RefillRx update";
   const options = {
     body: data.body || "There is an update about your refill.",
-    icon: "/icons/refillrx.svg",
+    icon: "/icons/refillrx-192.png",
     badge: "/icons/refillrx.svg",
     data: { url: data.url || "/dashboard" },
   };

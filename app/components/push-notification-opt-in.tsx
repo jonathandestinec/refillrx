@@ -59,23 +59,26 @@ export default function PushNotificationOptIn({ variant = "patient" }: { variant
     }
   }
 
+  const pharmacist = variant === "pharmacist";
   return (
-    <aside className="notification-opt-in">
-      <div>
-        {variant === "pharmacist" ? (
-          <>
-            <strong>Get live refill alerts</strong>
-            <p>Allow browser notifications so RefillRx can tell you when a request lands in the queue or a patient replies.</p>
-          </>
-        ) : (
-          <>
-            <strong>Get refill reminders</strong>
-            <p>Allow browser notifications so RefillRx can remind you three days before your next refill.</p>
-          </>
-        )}
-      </div>
-      {state === "enabled" ? <span className="notification-opt-in__success" role="status">{variant === "pharmacist" ? "Alerts enabled" : "Reminders enabled"}</span> : <button className="button button--light" type="button" onClick={() => void enableNotifications()} disabled={state === "enabling"}>{state === "enabling" ? "Enabling…" : variant === "pharmacist"? "Enable alerts" : "Enable reminders"}</button>}
-      {state === "error" && <small className="notification-opt-in__error" role="alert">{errorMessage || "Notifications were not enabled. Check your browser permission and try again."}</small>}
+    <aside className="opt-in" aria-label={pharmacist ? "Browser alerts" : "Browser reminders"}>
+      <span className="opt-in__icon" aria-hidden="true">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round"><path d="M6 16V11a6 6 0 0 1 12 0v5l1.5 2h-15z" /><path d="M10 20a2 2 0 0 0 4 0" /></svg>
+      </span>
+      <p className="opt-in__text">
+        {pharmacist
+          ? "Get a browser alert when a request lands in the queue or a patient replies."
+          : "Get browser reminders 3 days before each refill."}{" "}
+        <span>Optional.</span>
+      </p>
+      {state === "enabled" ? (
+        <span className="opt-in__done" role="status">{pharmacist ? "Alerts on" : "Reminders on"}</span>
+      ) : (
+        <button className="opt-in__button" type="button" onClick={() => void enableNotifications()} disabled={state === "enabling"}>
+          {state === "enabling" ? "Turning on…" : "Turn on"}
+        </button>
+      )}
+      {state === "error" && <small className="opt-in__error" role="alert">{errorMessage || "Notifications were not turned on. Check your browser permission and try again."}</small>}
     </aside>
   );
 }

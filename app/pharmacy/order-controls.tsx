@@ -1,10 +1,10 @@
 "use client";
 
-import { startTransition, useEffect, useState } from "react";
+import { startTransition, useActionState, useEffect, useState } from "react";
 
+import { ArrowUpRight } from "@/app/components/icons";
 import { reviewRefillOrder, updateRefillOrderStatus, type OrderStatusState } from "@/app/actions/refill-orders";
-import { useActionState } from "react";
-import { createClient } from "@/lib/supabase/client";
+import { isOlder, useLiveChannel } from "@/app/components/use-live-channel";
 
 type OrderControlsProps = {
   orderId: string;
@@ -23,7 +23,6 @@ export default function OrderControls({ orderId, status, availabilityConfirmed, 
     if (reviewedAt) return availabilityConfirmed ? "confirmed" : "unavailable";
     return "";
   });
-  const [liveState, setLiveState] = useState<"connecting" | "connected" | "error">("connecting");
 
   // The pharmacist's own actions are the fastest truth: reflect the returned
   // order state immediately; realtime covers the patient-side view.
@@ -54,96 +53,110 @@ export default function OrderControls({ orderId, status, availabilityConfirmed, 
     }
   }, [statusState]);
 
-  useEffect(() => {
-    const supabase = createClient();
-    const channel = supabase
-      .channel(`refillrx-pharmacy-order-${orderId}`)
-      .on(
-        "postgres_changes",
-        { event: "*", schema: "public", table: "refill_orders", filter: `id=eq.${orderId}` },
-        (payload) => {
-          if (payload.eventType === "DELETE") return;
-          const order = payload.new as { status?: string; availability_confirmed?: boolean; private_price_amount?: number | null; reviewed_at?: string | null; updated_at?: string | null };
-          setLiveOrder((current) => {
-            // Realtime can replay events out of order; a stale event must not
-            // revert an order the pharmacist has already moved on from.
-            if (current.updatedAt && order.updated_at && order.updated_at <= current.updatedAt) return current;
-            return {
-              status: order.status ?? current.status,
-              availabilityConfirmed: order.availability_confirmed ?? current.availabilityConfirmed,
-              privatePriceAmount: order.private_price_amount ?? null,
-              reviewedAt: order.reviewed_at ?? current.reviewedAt,
-              updatedAt: order.updated_at ?? current.updatedAt,
-            };
-          });
-        },
-      )
-      .subscribe((subscriptionStatus) => {
-        if (subscriptionStatus === "SUBSCRIBED") setLiveState("connected");
-        if (subscriptionStatus === "CHANNEL_ERROR" || subscriptionStatus === "TIMED_OUT") setLiveState("error");
-      });
+  type OrderRow = { status?: string; availability_confirmed?: boolean; private_price_amount?: number | null; reviewed_at?: string | null; updated_at?: string | null };
+  const applyOrder = (order: OrderRow, force = false) =>
+    setLiveOrder((current) => {
+      // Realtime can replay events out of order; a stale event must not
+      // revert an order the pharmacist has already moved on from.
+      if (!force && isOlder(order.updated_at, current.updatedAt)) return current;
+      return {
+        status: order.status ?? current.status,
+        availabilityConfirmed: order.availability_confirmed ?? current.availabilityConfirmed,
+        privatePriceAmount: order.private_price_amount ?? null,
+        reviewedAt: order.reviewed_at ?? current.reviewedAt,
+        updatedAt: order.updated_at ?? current.updatedAt,
+      };
+    });
 
-    return () => {
-      void supabase.removeChannel(channel);
-    };
-  }, [orderId, status]);
+  useLiveChannel(
+    `refillrx-pharmacy-order-${orderId}`,
+    (channel) => channel.on(
+      "postgres_changes",
+      { event: "*", schema: "public", table: "refill_orders", filter: `id=eq.${orderId}` },
+      (payload) => {
+        if (payload.eventType !== "DELETE") applyOrder(payload.new as OrderRow);
+      },
+    ),
+    async (supabase) => {
+      const { data } = await supabase
+        .from("refill_orders")
+        .select("status, availability_confirmed, private_price_amount, reviewed_at, updated_at")
+        .eq("id", orderId)
+        .maybeSingle();
+      if (data) applyOrder(data, true);
+    },
+  );
 
   const nextStatus = liveOrder.status === "requested" ? "reviewing" : liveOrder.status === "reviewing" ? "ready" : "completed";
   const nextLabel = liveOrder.status === "requested" ? "Start review" : liveOrder.status === "reviewing" ? "Mark ready for pickup" : "Mark collected";
-  const statusLabel = liveOrder.status === "ready" ? "Ready for pickup" : liveOrder.status === "reviewing" ? "In review" : "Requested";
   const reviewComplete = Boolean(liveOrder.reviewedAt && liveOrder.availabilityConfirmed && liveOrder.privatePriceAmount !== null);
 
   return (
     <>
-      <div className="pharmacy-order-status">
-        <span className={`status-pill ${liveOrder.status === "ready" ? "status-pill--lime" : "status-pill--yellow"}`}>{statusLabel}</span>
-        <small className={`pharmacy-order-status__live pharmacy-order-status__live--${liveState}`}>{liveState === "connected" ? "Live" : liveState === "error" ? "Refresh needed" : "Connecting…"}</small>
-      </div>
-      {["requested", "reviewing"].includes(liveOrder.status) && <form className="pharmacy-review" action={reviewAction}>
-        <div className="pharmacy-review__heading">
-          <p className="eyebrow">Pharmacist review</p>
+      <span className="ticket__chip">Pharmacist review</span>
+      {["requested", "reviewing"].includes(liveOrder.status) ? (
+        <form className="review" action={reviewAction}>
           <p>Confirm availability and the private medicine price before marking this request ready.</p>
-        </div>
+          <input type="hidden" name="order_id" value={orderId} />
+          <fieldset className="review__choice">
+            <legend>Availability</legend>
+            <div>
+              {[
+                { value: "confirmed", label: "Available" },
+                { value: "unavailable", label: "Unavailable" },
+              ].map((option) => (
+                <label className="review__radio" key={option.value}>
+                  <input
+                    type="radio"
+                    name="availability"
+                    value={option.value}
+                    checked={availability === option.value}
+                    onChange={(event) => setAvailability(event.target.value)}
+                    required
+                  />
+                  {option.label}
+                </label>
+              ))}
+            </div>
+          </fieldset>
+          <label className="review__field" htmlFor={`price-${orderId}`}>
+            <span>Confirmed medicine price (₦){referencePrice ? ` · reference ₦${referencePrice.toLocaleString()}` : ""}</span>
+            <input
+              id={`price-${orderId}`}
+              name="private_price_amount"
+              type="number"
+              inputMode="numeric"
+              min="0"
+              step="1"
+              defaultValue={liveOrder.privatePriceAmount ?? referencePrice ?? ""}
+              placeholder="Enter confirmed price"
+              disabled={availability !== "confirmed"}
+              required
+            />
+          </label>
+          <button className="review__save" type="submit" disabled={reviewPending}>
+            {reviewPending ? "Saving review…" : "Save private review"}
+          </button>
+          {reviewState?.message && <p className={reviewState.success ? "review__feedback" : "form-error"} role="status">{reviewState.message}</p>}
+        </form>
+      ) : (
+        <p className="review__ready">
+          {liveOrder.privatePriceAmount !== null ? `Ready at ₦${liveOrder.privatePriceAmount.toLocaleString()}. ` : "Ready for pickup. "}
+          Mark it collected when the patient picks it up.
+        </p>
+      )}
+      <form className="review__actions" action={statusAction}>
         <input type="hidden" name="order_id" value={orderId} />
-        <label className="auth-field" htmlFor={`availability-${orderId}`}>
-          <span>Availability</span>
-          <select
-            id={`availability-${orderId}`}
-            name="availability"
-            value={availability}
-            onChange={(event) => setAvailability(event.target.value)}
-            required
-          >
-            <option value="" disabled>Choose a result</option>
-            <option value="confirmed">Available</option>
-            <option value="unavailable">Unavailable</option>
-          </select>
-        </label>
-        <label className="auth-field" htmlFor={`price-${orderId}`}>
-          <span>Private medicine price (NGN){referencePrice ? ` · reference ₦${referencePrice.toLocaleString()}` : ""}</span>
-          <input
-            id={`price-${orderId}`}
-            name="private_price_amount"
-            type="number"
-            min="0"
-            step="1"
-            defaultValue={liveOrder.privatePriceAmount ?? referencePrice ?? ""}
-            placeholder="Enter confirmed price"
-            disabled={availability !== "confirmed"}
-            required
-          />
-        </label>
-        <button className="button button--light" type="submit" disabled={reviewPending}>
-          {reviewPending ? "Saving review…" : "Save private review"}
-        </button>
-        {reviewState?.message && <p className={reviewState.success ? "order-chat__feedback" : "auth-error"} role="status">{reviewState.message}</p>}
-      </form>}
-      <form className="pharmacy-queue__actions" action={statusAction}>
-        <input type="hidden" name="order_id" value={orderId} />
-        {nextStatus === "ready" && !reviewComplete ? <button className="button button--dark" disabled type="button">Save review before pickup</button> : <button className="button button--dark" name="status" value={nextStatus} type="submit" disabled={statusPending}>{statusPending ? "Saving…" : nextLabel} {!statusPending && <span aria-hidden="true">↗</span>}</button>}
-        <button className="text-button" name="status" value="cancelled" type="submit" disabled={statusPending}>Cancel request</button>
+        {nextStatus === "ready" && !reviewComplete ? (
+          <button className="review__next" disabled type="button">Save the review before pickup</button>
+        ) : (
+          <button className="review__next" name="status" value={nextStatus} type="submit" disabled={statusPending}>
+            {statusPending ? "Saving…" : nextLabel} {!statusPending && <ArrowUpRight size={18} />}
+          </button>
+        )}
+        <button className="review__cancel" name="status" value="cancelled" type="submit" disabled={statusPending}>Cancel request</button>
       </form>
-      {statusState?.message && <p className={statusState.success ? "order-chat__feedback" : "auth-error"} role="status">{statusState.message}</p>}
+      {statusState?.message && <p className={statusState.success ? "review__feedback" : "form-error"} role="status">{statusState.message}</p>}
     </>
   );
 }

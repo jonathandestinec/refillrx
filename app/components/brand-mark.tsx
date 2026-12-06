@@ -1,33 +1,57 @@
 import Link from "next/link";
 
-type BrandMarkProps = {
-  href?: string;
+type MarkProps = {
+  size?: number;
+  /** Colour of the four plain squares. */
+  color?: string;
+  /** Colour of the lit square (the next refill day). */
+  accent?: string;
+  /** Background tile colour; omit for the bare mark. */
+  tile?: string;
   className?: string;
 };
 
-export function MedicineMark() {
+/**
+ * Next square: a pharmacy cross built from five date squares. One square is
+ * lit, with a dot, for the next refill day.
+ */
+export function Mark({ size = 26, color = "currentColor", accent = "var(--lime)", tile, className }: MarkProps) {
+  const squares = (
+    <>
+      <rect x="36.5" y="7" width="27" height="27" rx="6" fill={color} />
+      <rect x="7" y="36.5" width="27" height="27" rx="6" fill={color} />
+      <rect x="36.5" y="36.5" width="27" height="27" rx="6" fill={color} />
+      <rect x="36.5" y="66" width="27" height="27" rx="6" fill={color} />
+      <rect x="66" y="36.5" width="27" height="27" rx="6" fill={accent} />
+      <circle cx="79.5" cy="50" r="5.5" fill="var(--ink)" />
+    </>
+  );
   return (
-    <span className="medicine-mark" aria-hidden="true">
-      <svg viewBox="0 0 32 32" role="presentation">
-        <circle cx="16" cy="16" r="14" fill="#d8f16d" />
-        <g transform="rotate(-45 16 16)">
-          <rect x="8" y="11" width="16" height="10" rx="5" fill="#111111" />
-          <path d="M16 11v10" stroke="#d8f16d" strokeWidth="1.5" />
-        </g>
-      </svg>
-    </span>
+    <svg className={className} width={size} height={size} viewBox="0 0 100 100" aria-hidden="true" focusable="false">
+      {tile ? (
+        <>
+          <rect width="100" height="100" rx="23" fill={tile} />
+          <g transform="translate(15 15) scale(.7)">{squares}</g>
+        </>
+      ) : (
+        squares
+      )}
+    </svg>
   );
 }
 
-export default function BrandMark({ href = "/", className = "" }: BrandMarkProps) {
+type BrandMarkProps = {
+  href?: string;
+  /** "light" for use on photos and dark backgrounds, "dark" on light backgrounds. */
+  tone?: "light" | "dark";
+  className?: string;
+};
+
+export default function BrandMark({ href = "/", tone = "dark", className = "" }: BrandMarkProps) {
   return (
-    <Link
-      className={`brand-mark ${className}`.trim()}
-      href={href}
-      aria-label="RefillRx home"
-    >
-      <MedicineMark />
-      <span>refill</span><span>rx</span>
+    <Link className={`brand-mark brand-mark--${tone} ${className}`.trim()} href={href} aria-label="RefillRx home">
+      <Mark />
+      <span>RefillRx</span>
     </Link>
   );
 }

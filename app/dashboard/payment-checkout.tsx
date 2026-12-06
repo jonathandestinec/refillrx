@@ -4,12 +4,20 @@ import Script from "next/script";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 
+import { ArrowUpRight } from "@/app/components/icons";
 import { MONTHLY_PLAN_PAYMENT_LABEL } from "@/lib/payments";
 
 declare global {
   interface Window {
     PaystackPop?: new () => {
-      resumeTransaction: (accessCode: string) => void;
+      resumeTransaction: (
+        accessCode: string,
+        callbacks?: {
+          onSuccess?: (transaction: { reference?: string }) => void;
+          onCancel?: () => void;
+          onError?: (error: { message?: string }) => void;
+        },
+      ) => void;
     };
   }
 }
@@ -45,11 +53,19 @@ export default function PaymentCheckout({ configured, failedBefore = false }: { 
         return;
       }
 
+      const stillPending = response.status === 202 || result?.status === "pending";
+      // Paystack gave a final answer (declined, abandoned or missing): that
+      // reference is spent, so the next click starts a fresh checkout instead
+      // of re-checking a payment that will never succeed.
+      const finalFailure = !stillPending && (result?.status === "failed" || result?.status === "missing");
+      if (finalFailure) setPaymentReference(null);
       setState("error");
       setMessage(
-        response.status === 202 || result?.status === "pending"
+        stillPending
           ? "Payment is still processing. Check its status again before starting another payment."
-          : result?.message ?? "We could not confirm the payment. Check its status before trying again.",
+          : finalFailure
+            ? `${result?.message ?? "The payment was not completed."} You can pay again.`
+            : result?.message ?? "We could not confirm the payment. Check its status before trying again.",
       );
     } catch {
       setState("error");
@@ -86,10 +102,21 @@ export default function PaymentCheckout({ configured, failedBefore = false }: { 
       }
 
       setState("checkout");
-      const popup = new window.PaystackPop();
-      popup.resumeTransaction(result.accessCode);
       const reference = result.reference;
-      window.setTimeout(() => void verify(reference), 4000);
+      const popup = new window.PaystackPop();
+      // Confirm only once Paystack reports the outcome, so a patient still
+      // entering card details is never told the payment is stuck.
+      popup.resumeTransaction(result.accessCode, {
+        onSuccess: () => void verify(reference),
+        onCancel: () => {
+          setState("cancelled");
+          setMessage("Checkout closed. If you completed the payment, check its status; otherwise you can pay again.");
+        },
+        onError: (error) => {
+          setState("error");
+          setMessage(error?.message ?? "Paystack could not open checkout. Please try again.");
+        },
+      });
     } catch {
       setState("error");
       setMessage("We could not start checkout. Please try again.");
@@ -102,13 +129,13 @@ export default function PaymentCheckout({ configured, failedBefore = false }: { 
     <div className="payment-checkout">
       {configured && <Script src="https://js.paystack.co/v2/inline.js" strategy="afterInteractive" onReady={() => setScriptReady(true)} />}
       {configured ? (
-        <button className="button button--dark" type="button" onClick={() => void startPayment()} disabled={busy}>
-          {state === "initializing" ? "Preparing payment…" : state === "checkout" ? "Checkout open…" : state === "verifying" ? "Confirming payment…" : paymentReference ? "Check payment status" : `Pay ${MONTHLY_PLAN_PAYMENT_LABEL} and activate plan`}
-          <span aria-hidden="true">↗</span>
+        <button className="start-cta start-cta--compact start-cta--ink" type="button" onClick={() => void startPayment()} disabled={busy}>
+          <span className="start-cta__label">{state === "initializing" ? "Preparing payment…" : state === "checkout" ? "Checkout open…" : state === "verifying" ? "Confirming payment…" : paymentReference ? "Check payment status" : `Pay ${MONTHLY_PLAN_PAYMENT_LABEL} and activate plan`}</span>
+          <span className="start-cta__arrow"><ArrowUpRight /></span>
         </button>
       ) : null}
       <p className={`payment-checkout__message payment-checkout__message--${state}`} role="status" aria-live="polite">
-        {!configured ? "Test-mode payment is not connected in this environment yet. Your saved details are safe; activation will be available once checkout is configured." : message || "Secure test-mode checkout. Your plan activates only after Paystack confirms the payment."}
+        {!configured ? "Online payment is unavailable right now. Your saved details are kept, and you can pay once checkout is back." : message || "Paid securely through Paystack. Your plan activates only after Paystack confirms the payment."}
       </p>
     </div>
   );

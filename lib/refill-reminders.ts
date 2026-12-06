@@ -39,7 +39,7 @@ export async function scheduleRefillReminder(
     refill_plan_id: planId,
     type: "refill_reminder" as const,
     title: "Refill reminder",
-    body: "Your next refill is due in 3 days. Open RefillRx to request it.",
+    body: `Your next refill is due in ${reminderDays} ${reminderDays === 1 ? "day" : "days"}. Open RefillRx to request it.`,
     scheduled_for: scheduledFor,
     sent_at: null,
     status: "scheduled",

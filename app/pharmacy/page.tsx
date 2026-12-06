@@ -74,29 +74,31 @@ export default async function PharmacyPage() {
     : { data: [] as { id: string }[] };
   const unreadMessages = unreadRows?.data?.length ?? 0;
 
-  return (
-    <main className="account-shell">
-      <a className="skip-link" href="#account-main">Skip to main content</a>
-      <div className="account-app">
-        <AccountNavigation role="pharmacist" userId={claims.sub} unreadMessages={unreadMessages} />
-        <section className="account-content account-content--pharmacy" id="account-main" tabIndex={-1}>
-        <div className="account-intro">
-          <p className="eyebrow">Mani, Benin City</p>
-          <h1>Refill queue.</h1>
-          <p className="account-lede">Review incoming patient requests, confirm availability and private pricing, then mark each order ready for pickup.</p>
-        </div>
-        <PushNotificationOptIn variant="pharmacist" />
-        {ordersError ? (
-          <div className="account-empty-state account-empty-state--error" role="alert">
-            <p className="eyebrow">Queue unavailable</p>
-            <strong>We could not load refill requests.</strong>
-            <span>Refresh this page to try again. No request status has been changed.</span>
-          </div>
-        ) : (
-          <PharmacyQueue initialOrders={initialOrders} initialHistory={initialHistory} />
-        )}
-        </section>
+  const intro = (
+    <>
+      <div className="account-intro">
+        <p className="account-eyebrow">Mani, Benin City</p>
+        <h1>Refill queue.</h1>
+        <p className="account-lede">Review incoming requests, confirm availability and private pricing, then mark each order ready for pickup.</p>
       </div>
-    </main>
+      <PushNotificationOptIn variant="pharmacist" />
+    </>
+  );
+
+  return (
+    <div className="account account--charcoal">
+      <a className="skip-link" href="#account-main">Skip to main content</a>
+      <AccountNavigation role="pharmacist" tone="dark" userId={claims.sub} unreadMessages={unreadMessages} />
+      <main className="account-main account-main--wide" id="account-main" tabIndex={-1}>
+        {ordersError ? (
+          <>
+            {intro}
+            <p className="form-error queue__error" role="alert">We could not load refill requests. Refresh this page to try again. No request status has been changed.</p>
+          </>
+        ) : (
+          <PharmacyQueue initialOrders={initialOrders} initialHistory={initialHistory} intro={intro} />
+        )}
+      </main>
+    </div>
   );
 }

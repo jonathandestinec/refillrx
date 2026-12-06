@@ -25,26 +25,23 @@ export default async function NewPlanPage() {
   const medicineOptions: MedicineOption[] = medicines ?? [];
 
   return (
-    <main className="account-shell">
-      <header className="account-header">
-        <BrandMark className="auth-brand" />
-        <Link className="text-button" href="/dashboard">Back to dashboard</Link>
+    <div className="account account--paper">
+      <header className="account-bar account-bar--light account-bar--simple">
+        <BrandMark href="/dashboard" tone="dark" />
+        <Link className="account-bar__back" href="/dashboard">Back to dashboard</Link>
       </header>
-      <section className="plan-content">
-        <div className="plan-heading">
-          <p className="eyebrow">Register a refill plan</p>
+      <main className="account-main plan-page" id="account-main">
+        <div className="account-intro">
+          <p className="account-eyebrow">Register a refill plan</p>
           <h1>Save the routine once.</h1>
           <p className="account-lede">Tell Mani what you take and when you expect to need it. Availability and pricing are confirmed privately after review.</p>
         </div>
         {error ? (
-          <div className="account-empty-state" role="alert">
-            <strong>Medicine list unavailable.</strong>
-            <span>Refresh the page and try again.</span>
-          </div>
+          <p className="form-error" role="alert">The medicine list could not load. Refresh the page and try again.</p>
         ) : (
           <NewPlanForm medicines={medicineOptions} />
         )}
-      </section>
-    </main>
+      </main>
+    </div>
   );
 }

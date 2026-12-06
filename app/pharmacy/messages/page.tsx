@@ -2,8 +2,8 @@ import { connection } from "next/server";
 import { redirect } from "next/navigation";
 
 import AccountNavigation from "@/app/components/account-navigation";
+import MessagesLayout, { MessagesBackdrop, type ThreadSummary } from "@/app/components/messages-layout";
 import OrderChat from "@/app/components/order-chat";
-import { formatDate } from "@/lib/date-format";
 import { createClient } from "@/lib/supabase/server";
 
 export const instant = false;
@@ -48,49 +48,52 @@ export default async function PharmacyMessagesPage() {
     unreadMessages += unread;
   }
 
+  const label = (medicine?: { name: string; strength: string | null } | null) =>
+    medicine ? `${medicine.name}${medicine.strength ? ` ${medicine.strength}` : ""}` : "Medicine unavailable";
+  const activeOrders = orders ?? [];
+  const threads: ThreadSummary[] = activeOrders.map((order) => ({
+    id: order.id,
+    anchor: `conversation-${order.id}`,
+    medicine: label(medicineById.get(order.medicine_id)),
+    status: order.status,
+    person: patientById.get(order.patient_id)?.full_name ?? "Patient record unavailable",
+    unread: unreadByOrder.get(order.id) ?? 0,
+  }));
+
   return (
-    <main className="account-shell">
+    <div className="account account--dark">
+      <MessagesBackdrop />
       <a className="skip-link" href="#account-main">Skip to main content</a>
-      <div className="account-app">
-        <AccountNavigation role="pharmacist" userId={pharmacistId} unreadMessages={unreadMessages} />
-        <section className="account-content messages-page" id="account-main" tabIndex={-1}>
-          <div className="account-intro">
-            <p className="eyebrow">Pharmacy messages</p>
-            <h1>Conversations attached to active refills.</h1>
-            <p className="account-lede">Reply to availability and pickup questions without losing the order context.</p>
-          </div>
-          {orders?.length ? <div className="messages-page__list">
-            {orders.map((order) => {
-              const patient = patientById.get(order.patient_id);
-              const medicine = medicineById.get(order.medicine_id);
-              return (
-                <article className="messages-page__conversation" key={order.id}>
-                  <div className="messages-page__context">
-                    <div>
-                      <p className="eyebrow">{patient?.full_name ?? "Patient record unavailable"}</p>
-                      <h2>{medicine?.name ?? "Medicine unavailable"}{medicine?.strength ? ` ${medicine.strength}` : ""}</h2>
-                      <span>{medicine?.brand ?? "Medicine details"} · Requested {formatDate(order.requested_at)}</span>
-                    </div>
-                    <span className="status-pill status-pill--yellow">{order.status === "ready" ? "Ready for pickup" : order.status === "reviewing" ? "Under review" : "Request sent"}</span>
-                    {(unreadByOrder.get(order.id) ?? 0) > 0 && (
-                      <span className="messages-page__unread" aria-label={`${unreadByOrder.get(order.id)} unread`}>
-                        {unreadByOrder.get(order.id)} new
-                      </span>
-                    )}
-                  </div>
-                  <OrderChat orderId={order.id} viewerId={pharmacistId} participantLabel="Patient" messages={messagesByOrder.get(order.id) ?? []} />
-                </article>
-              );
-            })}
-          </div> : (
-            <div className="account-empty-state">
-              <p className="eyebrow">No active conversations</p>
-              <strong>The message queue is empty.</strong>
-              <span>Patient conversations appear here when there is an active refill request.</span>
-            </div>
-          )}
-        </section>
-      </div>
-    </main>
+      <AccountNavigation role="pharmacist" tone="dark" userId={pharmacistId} unreadMessages={unreadMessages} />
+      <MessagesLayout
+        eyebrow="Pharmacy messages"
+        title="Conversations attached to active refills."
+        lede="Reply to availability and pickup questions without losing the order context."
+        threads={threads}
+        empty={
+          <section className="messages__empty" aria-labelledby="no-conversation">
+            <h2 id="no-conversation">No open requests to talk about.</h2>
+            <p>A patient conversation opens here when a refill request arrives in the queue.</p>
+          </section>
+        }
+      >
+        {activeOrders.map((order) => {
+          const patient = patientById.get(order.patient_id);
+          const medicine = medicineById.get(order.medicine_id);
+          return (
+            <section className="messages__thread" id={`conversation-${order.id}`} aria-label={`Conversation with ${patient?.full_name ?? "patient"} about ${label(medicine)}`} key={order.id}>
+              <OrderChat
+                orderId={order.id}
+                viewerId={pharmacistId}
+                viewer="pharmacist"
+                participantLabel={patient?.full_name ?? "Patient"}
+                title={`${patient?.full_name ?? "Patient"} · ${label(medicine)}`}
+                messages={messagesByOrder.get(order.id) ?? []}
+              />
+            </section>
+          );
+        })}
+      </MessagesLayout>
+    </div>
   );
 }
