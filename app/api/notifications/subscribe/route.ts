@@ -23,6 +23,9 @@ export async function POST(request: Request) {
   }
 
   const admin = createAdminClient();
+  // One browser, one account: drop the link to anyone who signed in here
+  // before, so their alerts stop appearing on this device.
+  await admin.from("push_subscriptions").delete().eq("endpoint", endpoint).neq("patient_id", patientId);
   const { error } = await admin.from("push_subscriptions").upsert({
     patient_id: patientId,
     endpoint,
