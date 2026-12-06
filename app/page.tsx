@@ -3,315 +3,208 @@ import Link from "next/link";
 
 import { MONTHLY_PLAN_PAYMENT_LABEL } from "@/lib/payments";
 
-import BrandMark, { MedicineMark } from "./components/brand-mark";
-import LandingMotion from "./components/landing-motion";
-import UseCaseDeck from "./components/use-case-deck";
+import BrandMark, { Mark } from "./components/brand-mark";
+import HowItWorks from "./components/home/how-it-works";
+import { ArrowRight, ArrowUpRight, Check, Menu } from "./components/home/icons";
+import InstallButton from "./components/home/install-button";
+
+const heroPoints = [
+  "A reminder 3 days before each refill",
+  "Request your refill from your phone",
+  "A message from Mani when it is ready",
+];
+
+const navLinks = [
+  { href: "#how", label: "How it works" },
+  { href: "#mani", label: "Mani, Benin City" },
+  { href: "#install", label: "Get the app" },
+  { href: "/login", label: "Sign in" },
+];
+
+const formFields = [
+  "The medicine (from Mani’s list)",
+  "How often: 28, 30, 60 or 90 days",
+  "Your next refill date",
+  "Anything Mani should know",
+];
+
+const visibleItems = ["Each medicine and its dose", "When each refill is due", "Where each request has got to", "Your messages with Mani"];
+
+function StartCta({ compact = false }: { compact?: boolean }) {
+  return (
+    <Link className={`start-cta${compact ? " start-cta--compact" : ""}`} href="/sign-up">
+      <span className="start-cta__label">Start a refill plan</span>
+      <span className="start-cta__arrow"><ArrowUpRight /></span>
+    </Link>
+  );
+}
+
+function Face({ variant }: { variant: 1 | 2 }) {
+  return variant === 1 ? (
+    <svg width="84" height="84" viewBox="0 0 84 84" aria-hidden="true"><circle cx="42" cy="44" r="38" fill="#f3efe6" /><path d="M10 30c8-16 40-22 60-8" fill="none" stroke="#111" strokeWidth="2.4" strokeLinecap="round" /><circle cx="36" cy="44" r="2.6" fill="#111" /><circle cx="52" cy="42" r="2.6" fill="#111" /><path d="M40 56c4 3 9 2 12-2" fill="none" stroke="#111" strokeWidth="2.4" strokeLinecap="round" /></svg>
+  ) : (
+    <svg width="84" height="84" viewBox="0 0 84 84" aria-hidden="true"><circle cx="42" cy="46" r="36" fill="#f3efe6" /><path d="M14 40c-6-26 30-40 50-22 10 10 14 22 4 30" fill="none" stroke="#111" strokeWidth="2.4" strokeLinecap="round" /><circle cx="34" cy="44" r="2.6" fill="#111" /><circle cx="50" cy="44" r="2.6" fill="#111" /><path d="M36 56c5 4 11 4 15-1" fill="none" stroke="#111" strokeWidth="2.4" strokeLinecap="round" /></svg>
+  );
+}
 
 export default function Home() {
   return (
-    <LandingMotion>
-    <main className="site-shell">
-      <a className="skip-link" href="#main-content">Skip to content</a>
+    <main className="home">
+      <a className="skip-link" href="#how">Skip to content</a>
 
-      <section className="hero-section" id="top">
-        <nav className="site-nav" aria-label="Primary navigation">
-          <BrandMark href="#top" />
-
-          <div className="desktop-nav-links">
-            <Link href="#use-cases">How it works</Link>
-            <Link href="#patient-view">For patients</Link>
-            <Link href="#for-mani">For Mani</Link>
-            <Link href="/login">Sign in</Link>
+      <section className="hero" id="top" aria-label="Introduction">
+        <Image className="hero__photo hero__photo--wide" src="/photos/hero.jpg" alt="A woman sitting on a sofa in a warmly lit living room, holding her phone" fill priority sizes="100vw" />
+        <Image className="hero__photo hero__photo--tall" src="/photos/hero-mobile.jpg" alt="" fill priority sizes="100vw" />
+        <div className="hero__shade" aria-hidden="true" />
+        <nav className="hero__nav" aria-label="Main">
+          <BrandMark href="#top" tone="light" />
+          <div className="hero__links">
+            {navLinks.map((link) => <Link href={link.href} key={link.href}>{link.label}</Link>)}
           </div>
-
-          <Link className="nav-cta" href="/sign-up">
-            Start a refill plan <span aria-hidden="true">↗</span>
-          </Link>
-          <Link className="mobile-sign-in" href="/login">Sign in</Link>
+          <div className="hero__nav-cta"><StartCta compact /></div>
+          <details className="hero__menu">
+            <summary aria-label="Open menu"><Menu /></summary>
+            <div className="hero__menu-panel">
+              {navLinks.map((link) => <Link href={link.href} key={link.href}>{link.label}</Link>)}
+              <Link className="hero__menu-cta" href="/sign-up">Start a refill plan</Link>
+            </div>
+          </details>
         </nav>
-
-        <div className="hero-grid">
-          <div className="hero-copy" data-reveal>
-            <p className="eyebrow eyebrow--light">
-              <span className="eyebrow-dot" aria-hidden="true" />
-              Community pharmacy · Benin City
-            </p>
-            <h1>Stay ready for your next <em>refill.</em></h1>
-            <p className="hero-description">
-              RefillRx helps patients keep recurring medicines on schedule,
-              request a refill, and hear from Mani when it is ready.
-            </p>
-            <div className="hero-actions">
-              <Link className="button button--lime" href="/sign-up">
-                Start a refill plan <span aria-hidden="true">↗</span>
-              </Link>
-              <Link className="text-link text-link--light" href="#use-cases">
-                See how a refill moves <span aria-hidden="true">↓</span>
-              </Link>
-            </div>
-            <div className="hero-note">
-              <span className="hero-note__avatar" aria-hidden="true">M</span>
-              <span>
-                <strong>Mani, Benin City</strong>
-                <small>Refill review and pickup at Mani</small>
-              </span>
-            </div>
+        <div className="hero__panel">
+          <h1>Your refills, ready when you are.</h1>
+          <div className="hero__panel-bottom">
+            <ul className="hero__points">
+              {heroPoints.map((point) => (
+                <li key={point}><span className="tick"><Check /></span>{point}</li>
+              ))}
+            </ul>
+            <StartCta />
+            <p className="hero__with">With Mani pharmacy, Benin City</p>
           </div>
-
-          <div className="hero-art" role="img" aria-label="Refill plan illustration">
-            <div className="hero-art__topline" data-reveal>
-              <span>Refill plan</span>
-              <span className="hero-art__status">Scheduled</span>
-            </div>
-            <div className="hero-art__image-wrap">
-              <Image
-                src="/doodles/01-refill-plan.svg"
-                alt=""
-                fill
-                sizes="(max-width: 900px) 88vw, 48vw"
-                className="hero-art__image"
-                priority
-              />
-            </div>
-            <div className="hero-art__caption" data-reveal>
-              <span>
-                <small>Next step</small>
-                <strong>Request your refill</strong>
-              </span>
-            </div>
-          </div>
-        </div>
-
-        <div className="hero-bottomline">
-          <span>Recurring medicine, on schedule.</span>
-          <span className="scroll-cue" aria-hidden="true">↓</span>
-          <span>See how a refill moves</span>
         </div>
       </section>
 
-      <div id="main-content">
-        <section className="deck-section section-pad" id="use-cases">
-          <div className="deck-heading">
-            <div data-reveal>
-              <div className="section-kicker section-kicker--dark">
-                <span className="section-number">01</span>
-                <span>How a refill moves</span>
-              </div>
-              <h2>One routine. Five useful <span>moments.</span></h2>
-            </div>
-            <p data-reveal>
-              Tap once to bring a moment forward. Tap again to see what RefillRx
-              does for the patient or the pharmacist.
-            </p>
+      <section className="statement" aria-label="See it coming">
+        <Image className="statement__photo" src="/photos/pill-organiser.jpg" alt="Hands resting beside a weekly pill organiser on a wooden table" fill sizes="100vw" />
+        <div className="statement__shade" aria-hidden="true" />
+        <div className="statement__frame">
+          <div className="statement__window" aria-hidden="true" />
+          <div className="statement__card">
+            <div className="statement__brand"><Mark size={40} color="#fff" tile="var(--ink)" /><span>RefillRx</span></div>
+            <p>See your next refill<br /><b>before it runs out.</b></p>
           </div>
-          <UseCaseDeck />
-        </section>
+          <Link className="statement__tab" href="/sign-up" aria-label="Start a refill plan"><span><ArrowUpRight size={30} /></span></Link>
+        </div>
+        <ul className="statement__list">
+          <li>Refill reminders</li><li>Pickup updates</li><li>Requests from your phone</li><li>Chat with Mani</li>
+        </ul>
+      </section>
 
-        <section className="patient-section section-pad" id="patient-view">
-          <div className="patient-section__copy" data-reveal>
-            <div className="section-kicker">
-              <span className="section-number">02</span>
-              <span>For patients</span>
-            </div>
-            <h2>See the next step before it becomes <span>urgent.</span></h2>
-            <p className="section-lede">
-              One focused view for the next refill, the reminder, the pickup
-              status, and the conversation with Mani.
-            </p>
-            <div className="patient-feature-list">
-              <div className="patient-feature">
-                <span className="patient-feature__icon">01</span>
-                <span><strong>Next refill</strong><small>Know which routine needs attention.</small></span>
-              </div>
-              <div className="patient-feature">
-                <span className="patient-feature__icon">02</span>
-                <span><strong>Three-day reminder</strong><small>Get time to act before you run out.</small></span>
-              </div>
-              <div className="patient-feature">
-                <span className="patient-feature__icon">03</span>
-                <span><strong>Pharmacist chat</strong><small>Ask about the active refill order.</small></span>
-              </div>
-            </div>
+      <HowItWorks />
+
+      <section className="talk" aria-labelledby="talk-title">
+        <svg className="talk__swirl" aria-hidden="true" viewBox="0 0 1440 1000" preserveAspectRatio="xMidYMid slice"><path d="M520 1000C300 860 360 520 620 430s520 40 560 230-210 260-420 160S500 420 740 150" fill="none" stroke="#1b1b1b" strokeWidth="80" strokeLinecap="round" /><circle cx="800" cy="110" r="60" fill="#1b1b1b" /></svg>
+        <div className="talk__heading">
+          <p>Questions about a refill?</p>
+          <h2 id="talk-title">Ask Mani in the app.</h2>
+        </div>
+        <div className="talk__bubbles">
+          <div className="bubble bubble--coral"><span className="bubble__face"><Face variant={1} /></span><span>Can I collect my refill after work today?</span></div>
+          <div className="bubble bubble--teal"><span className="bubble__face"><Face variant={2} /></span><span>Yes. It’s ready, and we’re open until 7 pm.</span></div>
+        </div>
+        <p className="talk__note">Every message stays with the refill it is about. Example conversation.</p>
+      </section>
+
+      <section className="start" id="start" aria-labelledby="start-title">
+        <Image className="start__photo" src="/photos/canopy.jpg" alt="Looking up into green tree branches" fill sizes="100vw" />
+        <div className="start__card-wrap">
+          <span className="start__tab">Step #1</span>
+          <div className="start__card">
+            <h2 id="start-title">Before you start.</h2>
+            <p className="start__first"><mark>KEEP YOUR PRESCRIPTION NEARBY.</mark></p>
+            <p className="start__lead">For each medicine, you add:</p>
+            <ul>{formFields.map((field) => <li key={field}>{field}</li>)}</ul>
+            <p className="start__private"><span aria-hidden="true">▶</span><mark>MANI CONFIRMS AVAILABILITY AND MEDICINE PRICES PRIVATELY.</mark></p>
+            <p className="start__price">The service is {MONTHLY_PLAN_PAYMENT_LABEL.replace("/month", " a month")}.</p>
+            <div className="start__foot"><span className="start__hand">Save the routine once</span><span className="start__brand"><Mark size={26} color="#fff" tile="var(--ink)" />RefillRx</span></div>
           </div>
+        </div>
+      </section>
 
-          <div className="patient-preview" role="img" aria-label="Illustrative RefillRx patient dashboard preview">
-            <div className="patient-preview__topbar">
-              <span className="patient-preview__mini-brand"><MedicineMark /> refill<span>rx</span></span>
-              <span className="patient-preview__sample-label">Example view</span>
+      <section className="ticket-section" aria-labelledby="ticket-title">
+        <div className="ticket">
+          <div className="ticket__left">
+            <div className="ticket__chips">
+              <span className="ticket__round" aria-hidden="true"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round"><path d="M9 5l7 7-7 7" /></svg></span>
+              <span className="ticket__brand"><Mark size={34} color="#fff" tile="var(--violet)" />RefillRx</span>
             </div>
-            <div className="patient-preview__greeting" data-reveal>
-              <small>Illustrative patient dashboard</small>
-              <h3>Your next refill.</h3>
+            <h2 id="ticket-title">All your refills, one routine.</h2>
+          </div>
+          <div className="ticket__right">
+            <div className="ticket__pills" aria-hidden="true">
+              <div><Image src="/photos/teal-organiser.jpg" alt="" fill sizes="420px" /></div>
+              <div><Image src="/photos/teal-organiser.jpg" alt="" fill sizes="420px" /></div>
             </div>
-            <div className="patient-preview__next" data-reveal>
+            <svg className="ticket__squiggle" aria-hidden="true" width="150" height="110" viewBox="0 0 150 110"><path d="M8 80c20-60 40-60 40-20s-30 40-20 0 50-50 50 0-20 30 10 10 30-50 50-30" fill="none" stroke="var(--lime)" strokeWidth="7" strokeLinecap="round" /></svg>
+            <div className="ticket__copy">
+              <p>Every medicine keeps its own cycle.</p>
               <div>
-                <small>Recurring medicine</small>
-                <strong>Refill plan</strong>
-                <span>Next cycle · Mani, Benin City</span>
-              </div>
-              <span className="status-pill status-pill--lime">Planned</span>
-            </div>
-            <div className="patient-preview__status" data-reveal>
-              <div><span className="status-dot" />Reminder scheduled</div>
-              <span>3 days early</span>
-            </div>
-            <div className="chat-preview" data-reveal>
-              <span className="chat-preview__avatar">M</span>
-              <span><small>Message from Mani</small><strong>Your refill is ready for pickup.</strong></span>
-              <span className="chat-preview__arrow" aria-hidden="true">↗</span>
-            </div>
-          </div>
-        </section>
-
-        <section className="outcome-section outcome-section--reverse section-pad" id="reminder">
-          <div className="outcome-copy" data-reveal>
-            <div className="section-kicker">
-              <span className="section-number">03</span>
-              <span>Three-day reminder</span>
-            </div>
-            <h2>Get time to act before you <span>run out.</span></h2>
-            <p className="section-lede">
-              RefillRx reminds the patient three days before the planned refill,
-              so there is time to request it and time for Mani to review it.
-            </p>
-            <p className="outcome-note">Reminder window · 3 days before refill</p>
-          </div>
-          <div className="outcome-art">
-            <Image src="/doodles/02-three-day-reminder.svg" alt="Illustration of a three-day refill reminder" width={600} height={600} data-reveal />
-          </div>
-        </section>
-
-        <section className="outcome-section section-pad" id="pickup">
-          <div className="outcome-art">
-            <Image src="/doodles/04-ready-for-pickup.svg" alt="Illustration of a refill ready for pickup" width={600} height={600} data-reveal />
-          </div>
-          <div className="outcome-copy">
-            <div className="section-kicker">
-              <span className="section-number">04</span>
-              <span>Pickup status</span>
-            </div>
-            <h2>Make one useful trip to the <span>counter.</span></h2>
-            <p className="section-lede">
-              Mani marks the order ready after review. RefillRx shows that status
-              clearly, so patients do not have to guess whether their medicine has arrived.
-            </p>
-            <p className="outcome-note">Ready for pickup · Mani, Benin City</p>
-            <div className="patient-feature-list">
-              <div className="patient-feature">
-                <span className="patient-feature__icon">01</span>
-                <span><strong>Collect at the counter</strong><small>Pick up your refill in person at Mani, Benin City.</small></span>
-              </div>
-              <div className="patient-feature">
-                <span className="patient-feature__icon">02</span>
-                <span><strong>Pickup status before you go</strong><small>Check RefillRx for the ready-for-pickup update before visiting.</small></span>
+                <span className="ticket__label">What you can see</span>
+                <ul>{visibleItems.map((item) => <li key={item}>{item}</li>)}</ul>
               </div>
             </div>
           </div>
-        </section>
+        </div>
+        <div className="ticket-section__foot">
+          <span>One plan for each medicine you collect from Mani.</span>
+          <Link className="shadow-button" href="/sign-up">Start a refill plan <ArrowRight /></Link>
+        </div>
+      </section>
 
-        <section className="outcome-section outcome-section--reverse section-pad" id="history">
-          <div className="outcome-copy">
-            <div className="section-kicker">
-              <span className="section-number">05</span>
-              <span>Refill history</span>
-            </div>
-            <h2>Keep the context for the <span>next cycle.</span></h2>
-            <p className="section-lede">
-              Completed orders keep the medicine routine, date, and outcome in
-              one place, so the next refill starts with less guesswork.
-            </p>
-          </div>
-          <div className="outcome-art">
-            <Image src="/doodles/05-refill-history.svg" alt="Illustration of a refill history record" width={600} height={600} data-reveal />
-          </div>
-        </section>
+      <section className="community" id="mani" aria-labelledby="mani-title">
+        <h2 id="mani-title">Refills with <span className="community__pill">Mani <svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" aria-hidden="true"><path d="M8 8l9 4-4 1-1 4z" /><path d="M5 3v3M3 5h3M11 2v2M2 11h2" /></svg></span></h2>
+        <div className="community__photo">
+          <Image src="/photos/friends.jpg" alt="Two women laughing together in a park" fill sizes="(max-width: 900px) 100vw, 1100px" />
+          <svg className="community__flower" aria-hidden="true" viewBox="0 0 100 100"><path fill="#ff4fd8" d="M50 4c8 0 10 14 18 12s12-12 18-6-2 16 4 22 10 6 8 14-14 6-14 14 10 14 4 20-16-2-22 4-4 14-14 14-8-14-16-14-10 12-18 8 2-16-4-22-16-4-16-12 14-8 12-16-12-12-6-18 16 2 22-4S42 4 50 4z" /></svg>
+        </div>
+        <p className="community__copy">Built with Mani, a community pharmacy in Benin City, for people who collect the same medicines every month.</p>
+        <Link className="community__link" href="#how">How it works <span><ArrowRight /></span></Link>
+        <svg className="community__hill" aria-hidden="true" viewBox="0 0 520 200"><path fill="#5a54f0" d="M0 200V120C40 30 170 20 230 120 260 40 400 10 470 110 500 150 520 200 520 200z" /></svg>
+      </section>
 
-        <section className="trust-section section-pad" id="for-mani">
-          <div className="trust-art">
-            <Image src="/doodles/03-pharmacist-queue.svg" alt="Illustration of a pharmacist reviewing refill requests" width={600} height={600} data-reveal />
-            <span className="trust-art__label">Pharmacist queue</span>
-          </div>
-          <div className="trust-copy" data-reveal>
-            <div className="section-kicker">
-              <span className="section-number">06</span>
-              <span>For Mani</span>
-            </div>
-            <h2>Review the right requests with the right <span>context.</span></h2>
-            <p className="section-lede">
-              Mani gets one queue for refill requests, private price confirmation,
-              and the patient conversation attached to the order.
-            </p>
-            <div className="trust-capabilities">
-              <div><strong>Due requests first</strong><span>See which refill plans need review.</span></div>
-              <div><strong>Private confirmation</strong><span>Keep availability and pricing out of public view.</span></div>
-              <div><strong>Conversation in context</strong><span>Answer the patient beside the active order.</span></div>
+      <section className="install" id="install" aria-labelledby="install-title">
+        <p className="install__intro"><span id="install-title">Keep RefillRx on your home screen.</span><br /><span>It installs from your browser. No app store needed.</span></p>
+        <div className="install__stack">
+          <div className="install__card install__card--back" aria-hidden="true" />
+          <div className="install__card install__card--mid" aria-hidden="true" />
+          <div className="install__card install__card--front">
+            <Mark className="install__icon" size={128} color="#fff" tile="var(--ink)" />
+            <div className="install__text">
+              <b>RefillRx</b>
+              <span>Refills with Mani, Benin City</span>
+              <InstallButton />
             </div>
           </div>
-        </section>
+        </div>
+      </section>
 
-        <section className="faq-section section-pad" id="faq">
-          <div data-reveal>
-            <div className="section-kicker">
-              <span className="section-number">07</span>
-              <span>Good to know</span>
-            </div>
-            <h2>Clear answers before you <span>start.</span></h2>
-          </div>
-          <div className="faq-list" data-reveal>
-            <details open>
-              <summary>Are medicine prices shown publicly?</summary>
-              <p>No. Mani confirms availability and pricing privately when a refill order is reviewed.</p>
-            </details>
-            <details>
-              <summary>What does the service include?</summary>
-              <p>Refill planning, a reminder three days early, order status updates, and chat with Mani about an active refill.</p>
-            </details>
-            <details>
-              <summary>Can prescription medicines be reviewed?</summary>
-              <p>Yes. Prescription-required medicines are flagged for pharmacist review before an order is confirmed.</p>
-            </details>
-            <details>
-              <summary>Do refills get delivered?</summary>
-              <p>No. Collect refills in person at Mani&apos;s pharmacy counter in Benin City.</p>
-            </details>
-            <details>
-              <summary>How will I know when to collect?</summary>
-              <p>RefillRx shows the ready-for-pickup status after Mani reviews the order.</p>
-            </details>
-          </div>
-        </section>
-
-        <section className="service-section section-pad" id="service">
-          <div className="service-card">
-            <div data-reveal>
-              <p className="eyebrow">A clear monthly plan</p>
-              <h2>Keep the next refill <em>within reach.</em></h2>
-            </div>
-            <div className="service-card__right" data-reveal>
-              <p><strong>{MONTHLY_PLAN_PAYMENT_LABEL}.</strong> One payment covers one month of refill planning and status updates. Payment happens before registering a plan.</p>
-              <Link className="button button--dark" href="/sign-up">Start a refill plan <span aria-hidden="true">↗</span></Link>
-              <small>One-time or in-person payment remains available for a refill request.</small>
-            </div>
-          </div>
-        </section>
-
-        <footer className="site-footer">
-          <div className="footer-brand">
-            <BrandMark href="#top" className="brand-mark--dark" />
-            <p>Refill care, kept close.</p>
-          </div>
-          <div className="footer-location">
-            <span>Community pharmacy</span>
-            <strong>Mani, Benin City</strong>
-          </div>
-          <div className="footer-links">
-            <Link href="#use-cases">How it works</Link>
-            <Link href="#faq">Questions</Link>
-            <Link href="#service">Service</Link>
-          </div>
-        </footer>
-      </div>
+      <footer className="footer">
+        <div className="footer__photo" aria-hidden="true" />
+        <div className="footer__shade" aria-hidden="true" />
+        <div className="footer__word">
+          <span>RefillRx</span>
+          <span className="footer__city">BENIN CITY</span>
+        </div>
+        <div className="footer__bar">
+          <nav aria-label="Footer">
+            <Link href="#how">How it works</Link>
+            <Link href="#install">Get the app</Link>
+            <Link href="/login">Sign in</Link>
+            <Link className="footer__start" href="/sign-up">Start a refill plan</Link>
+          </nav>
+          <span>© 2026 RefillRx</span>
+        </div>
+      </footer>
     </main>
-    </LandingMotion>
   );
 }

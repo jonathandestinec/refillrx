@@ -37,3 +37,11 @@ Apply these rules strictly:
 Do not mistake visual density for completeness, decorative sophistication for professionalism, or grammatically correct copy for meaningful content.
 
 The objective is a deliberate, coherent, product-specific interface in which every element earns its place.
+
+<!-- BEGIN:nextjs-agent-upgrade -->
+
+## Next.js upgrade reminders
+
+Upgrade reminders emitted by this project's installed Next.js CLI during `next dev` or `next build` are part of the `experimental.agentUpgrade` workflow. Follow these reminders' instructions while respecting user instructions declining upgrades.
+
+<!-- END:nextjs-agent-upgrade -->
