@@ -3,199 +3,214 @@ import Link from "next/link";
 
 import { MONTHLY_PLAN_PAYMENT_LABEL } from "@/lib/payments";
 
-import BrandMark, { Mark } from "./components/brand-mark";
+import AppPills from "./components/home/app-pills";
+import HomeNav from "./components/home/home-nav";
 import HowItWorks from "./components/home/how-it-works";
-import Face from "./components/face";
-import { ArrowRight, ArrowUpRight, Check, Menu } from "./components/icons";
-import InstallButton from "./components/home/install-button";
+import InstallCard from "./components/home/install-button";
+import { ArrowUpRight, Calendar, Capsule, Download } from "./components/icons";
 
-const heroPoints = [
-  "A reminder 3 days before each refill",
-  "Request your refill from your phone",
-  "A message from Mani when it is ready",
+const monthlyFee = MONTHLY_PLAN_PAYMENT_LABEL.replace("/month", " a month");
+
+const heroPeople = [
+  { src: "/photos/people-purple.jpg", alt: "A woman smiling against a purple backdrop", focus: "50% 30%", cls: "hero__card--edge" },
+  { src: "/photos/people-blue.jpg", alt: "An older man with a grey beard against a blue backdrop", focus: "50% 30%", cls: "" },
+  { src: "/photos/people-yellow.jpg", alt: "A person with curly hair looking at a phone against a yellow backdrop", focus: "50% 35%", cls: "" },
+  { src: "/photos/people-pink.jpg", alt: "A man in profile against a pale pink backdrop", focus: "40% 30%", cls: "hero__card--edge" },
 ];
 
-const navLinks = [
-  { href: "#how", label: "How it works" },
-  { href: "#mani", label: "Mani, Benin City" },
-  { href: "#install", label: "Get the app" },
-  { href: "/login", label: "Sign in" },
+// Floating circles around the "Refills with Mani" headline. Positions are
+// percentages of the stage; photos are faces, the rest plain colour.
+const orbs = [
+  { left: 3, top: 68, size: 10, color: "#eccd52", blur: 8, opacity: 0.7, d: 8, l: 0, x: 5, y: -12 },
+  { left: 53, top: 1, size: 6, color: "#f2a6e6", d: 11, l: -3, x: -6, y: 10 },
+  { left: 91, top: 63, size: 6, color: "#eccd52", blur: 6, opacity: 0.7, d: 9, l: -5, x: 8, y: -8 },
+  { left: 56, top: 36, size: 10, color: "#f2a6e6", d: 12, l: -2, x: -4, y: -14 },
+  { left: 6, top: 16, size: 17, photo: "/photos/people-blue.jpg", focus: "50% 18%", zoom: 1.7, soft: "blur(7px) saturate(.55) brightness(.75)", opacity: 0.85, d: 10, l: -6, x: 6, y: 12 },
+  { left: 35, top: 2, size: 15, photo: "/photos/face-rose.jpg", d: 13, l: -1, x: -8, y: -10 },
+  { left: 59, top: 9, size: 16, photo: "/photos/face-red.jpg", d: 9.5, l: -4, x: 4, y: 14 },
+  { left: 81, top: 18, size: 15, photo: "/photos/people-purple.jpg", focus: "50% 22%", zoom: 1.8, soft: "blur(7px) saturate(.55) brightness(.75)", opacity: 0.85, d: 11.5, l: -7, x: -6, y: -12 },
+  { left: 19, top: 57, size: 16, photo: "/photos/people-yellow.jpg", focus: "50% 24%", zoom: 1.7, soft: "blur(3px) saturate(.75) brightness(.88)", d: 10.5, l: -2.5, x: 7, y: 9 },
+  { left: 41, top: 66, size: 15, photo: "/photos/face-gold.jpg", d: 12.5, l: -5.5, x: -5, y: -9 },
+  { left: 72, top: 58, size: 16, photo: "/photos/people-pink.jpg", focus: "42% 20%", zoom: 1.9, soft: "blur(3px) saturate(.75) brightness(.88)", d: 8.5, l: -3.5, x: 5, y: 11 },
 ];
 
-const formFields = [
-  "The medicine (from Mani’s list)",
-  "How often: 28, 30, 60 or 90 days",
-  "Your next refill date",
-  "Anything Mani should know",
+const footerLinks = [
+  { href: "#how", label: "How it works", cls: "foot-shape--arch", style: { left: 10, top: 30, background: "#d9c6fb", rotate: "-14deg" } },
+  { href: "#chat", label: "Chat with Mani", cls: "foot-shape--circle", style: { left: 250, top: 10, background: "#eccd52", rotate: "8deg" } },
+  { href: "#install", label: "Get the app", cls: "foot-shape--tall", style: { left: 430, top: 40, background: "#bcd8ee", rotate: "-7deg" } },
+  { href: "/sign-up", label: "Start a refill plan", cls: "foot-shape--wide", style: { left: 40, top: 210, background: "#fff", rotate: "9deg" } },
+  { href: "#mani", label: "Mani, Benin City", cls: "foot-shape--dome", style: { left: 390, top: 318, background: "#f2a6e6", rotate: "6deg" } },
+  { href: "/login", label: "Sign in", cls: "foot-shape--bowl", style: { left: 70, top: 350, background: "#e6e4dc", rotate: "-10deg" } },
 ];
 
-const visibleItems = ["Each medicine and its dose", "When each refill is due", "Where each request has got to", "Your messages with Mani"];
-
-function StartCta({ compact = false }: { compact?: boolean }) {
+function StartCta({ light = false, href = "/sign-up", label = "Start a refill plan", icon }: { light?: boolean; href?: string; label?: string; icon?: React.ReactNode }) {
   return (
-    <Link className={`start-cta${compact ? " start-cta--compact" : ""}`} href="/sign-up">
-      <span className="start-cta__label">Start a refill plan</span>
-      <span className="start-cta__arrow"><ArrowUpRight /></span>
+    <Link className={`start-cta${light ? " start-cta--light" : ""}`} href={href}>
+      <span className="start-cta__label">{label}</span>
+      <span className="start-cta__arrow">{icon ?? <Capsule />}</span>
     </Link>
   );
 }
 
+function Face() {
+  return (
+    <svg viewBox="0 0 64 64" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round">
+      <circle cx="24" cy="28" r="2.2" fill="currentColor" stroke="none" />
+      <circle cx="40" cy="28" r="2.2" fill="currentColor" stroke="none" />
+      <path d="M20 21c2-2 5-2.6 8-1.6M44 21c-2-2-5-2.6-8-1.6" />
+      <path d="M32 30v8h-3" />
+      <path d="M23 44c5 4 13 4 18 0" />
+    </svg>
+  );
+}
+
+function Tail() {
+  return <svg className="bubble__tail" viewBox="0 0 26 34" aria-hidden="true"><path d="M26 0L0 17l26 17z" fill="currentColor" /></svg>;
+}
+
 export default function Home() {
   return (
-    <main className="home">
+    <main className="home" id="top">
       <a className="skip-link" href="#how">Skip to content</a>
 
-      <section className="hero" id="top" aria-label="Introduction">
-        <Image className="hero__photo hero__photo--wide" src="/photos/hero.jpg" alt="A woman sitting on a sofa in a warmly lit living room, holding her phone" fill priority sizes="100vw" />
-        <Image className="hero__photo hero__photo--tall" src="/photos/hero-mobile.jpg" alt="" fill priority sizes="100vw" />
-        <div className="hero__shade" aria-hidden="true" />
-        <nav className="hero__nav" aria-label="Main">
-          <BrandMark href="#top" tone="light" />
-          <div className="hero__links">
-            {navLinks.map((link) => <Link href={link.href} key={link.href}>{link.label}</Link>)}
-          </div>
-          <div className="hero__nav-cta"><StartCta compact /></div>
-          <details className="hero__menu">
-            <summary aria-label="Open menu"><Menu /></summary>
-            <div className="hero__menu-panel">
-              {navLinks.map((link) => <Link href={link.href} key={link.href}>{link.label}</Link>)}
-              <Link className="hero__menu-cta" href="/sign-up">Start a refill plan</Link>
+      <div className="hero">
+        <HomeNav />
+        <section className="hero__row" aria-labelledby="hero-title">
+          {heroPeople.slice(0, 2).map((person) => (
+            <div className={`hero__card ${person.cls}`} key={person.src}>
+              <Image src={person.src} alt={person.alt} fill priority sizes="(max-width: 760px) 40vw, 268px" style={{ objectPosition: person.focus }} />
             </div>
-          </details>
-        </nav>
-        <div className="hero__panel">
-          <h1>Your refills, ready when you are.</h1>
-          <div className="hero__panel-bottom">
-            <ul className="hero__points">
-              {heroPoints.map((point) => (
-                <li key={point}><span className="tick"><Check /></span>{point}</li>
-              ))}
-            </ul>
+          ))}
+          <div className="hero__copy">
+            <h1 id="hero-title">
+              Your refills, ready before you{" "}
+              <span className="hero__underline">
+                run out.
+                <svg aria-hidden="true" viewBox="0 0 200 22" preserveAspectRatio="none"><path d="M4 14 C 50 4, 120 4, 196 9 M 30 18 C 80 11, 140 11, 180 14" fill="none" stroke="#e271d0" strokeWidth="5" strokeLinecap="round" /></svg>
+              </span>
+            </h1>
             <StartCta />
-            <p className="hero__with">With Mani pharmacy, Benin City</p>
           </div>
-        </div>
-      </section>
-
-      <section className="statement" aria-label="See it coming">
-        <Image className="statement__photo" src="/photos/pill-organiser.jpg" alt="Hands resting beside a weekly pill organiser on a wooden table" fill sizes="100vw" />
-        <div className="statement__shade" aria-hidden="true" />
-        <div className="statement__frame">
-          <div className="statement__window" aria-hidden="true" />
-          <div className="statement__card">
-            <div className="statement__brand"><Mark size={40} color="#fff" tile="var(--ink)" /><span>RefillRx</span></div>
-            <p>See your next refill<br /><b>before it runs out.</b></p>
-          </div>
-          <Link className="statement__tab" href="/sign-up" aria-label="Start a refill plan"><span><ArrowUpRight size={30} /></span></Link>
-        </div>
-        <ul className="statement__list">
-          <li>Refill reminders</li><li>Pickup updates</li><li>Requests from your phone</li><li>Chat with Mani</li>
-        </ul>
-      </section>
+          {heroPeople.slice(2).map((person) => (
+            <div className={`hero__card ${person.cls}`} key={person.src}>
+              <Image src={person.src} alt={person.alt} fill priority sizes="(max-width: 760px) 40vw, 268px" style={{ objectPosition: person.focus }} />
+            </div>
+          ))}
+        </section>
+      </div>
 
       <HowItWorks />
 
-      <section className="talk" aria-labelledby="talk-title">
-        <svg className="talk__swirl" aria-hidden="true" viewBox="0 0 1440 1000" preserveAspectRatio="xMidYMid slice"><path d="M520 1000C300 860 360 520 620 430s520 40 560 230-210 260-420 160S500 420 740 150" fill="none" stroke="#1b1b1b" strokeWidth="80" strokeLinecap="round" /><circle cx="800" cy="110" r="60" fill="#1b1b1b" /></svg>
-        <div className="talk__heading">
-          <p>Questions about a refill?</p>
-          <h2 id="talk-title">Ask Mani in the app.</h2>
+      <section className="mani" id="mani" aria-labelledby="mani-title">
+        <div className="mani__top">
+          <span className="mani__who"><span className="mani__m" aria-hidden="true">M</span>Mani, Benin City</span>
+          <span>Community pharmacy</span>
         </div>
-        <div className="talk__bubbles">
-          <div className="bubble bubble--coral"><span className="bubble__face"><Face variant={1} /></span><span>Can I collect my refill after work today?</span></div>
-          <div className="bubble bubble--teal"><span className="bubble__face"><Face variant={2} /></span><span>Yes. It’s ready, and we’re open until 7 pm.</span></div>
+        <div className="mani__stage">
+          {orbs.map((orb, index) => (
+            <span
+              className="mani__orb"
+              aria-hidden="true"
+              key={index}
+              style={{
+                left: `${orb.left}%`,
+                top: `${orb.top}%`,
+                width: `${orb.size}%`,
+                background: orb.photo
+                  ? `url(${orb.photo}) ${orb.focus ?? "center"} / ${orb.zoom ? `${orb.zoom * 100}%` : "cover"} no-repeat`
+                  : orb.color,
+                filter: orb.soft ?? (orb.blur ? `blur(${orb.blur}px)` : undefined),
+                opacity: orb.opacity,
+                ["--d" as string]: `${orb.d}s`,
+                ["--l" as string]: `${orb.l}s`,
+                ["--x" as string]: `${orb.x}px`,
+                ["--y" as string]: `${orb.y}px`,
+              }}
+            />
+          ))}
+          <h2 id="mani-title">
+            <span>Refills</span>
+            <span className="mani__line">
+              <svg aria-hidden="true" viewBox="0 0 120 60" fill="none" stroke="#fff" strokeWidth="3"><rect x="4" y="6" width="112" height="48" rx="24" /><path d="M60 6v48M18 30h28M74 30h28" /></svg>
+              with Mani
+            </span>
+          </h2>
         </div>
-        <p className="talk__note">Every message stays with the refill it is about. Example conversation.</p>
-      </section>
-
-      <section className="start" id="start" aria-labelledby="start-title">
-        <Image className="start__photo" src="/photos/canopy.jpg" alt="Looking up into green tree branches" fill sizes="100vw" />
-        <div className="start__card-wrap">
-          <span className="start__tab">Step #1</span>
-          <div className="start__card">
-            <h2 id="start-title">Before you start.</h2>
-            <p className="start__first"><mark>KEEP YOUR PRESCRIPTION NEARBY.</mark></p>
-            <p className="start__lead">For each medicine, you add:</p>
-            <ul>{formFields.map((field) => <li key={field}>{field}</li>)}</ul>
-            <p className="start__private"><span aria-hidden="true">▶</span><mark>MANI CONFIRMS AVAILABILITY AND MEDICINE PRICES PRIVATELY.</mark></p>
-            <p className="start__price">The service is {MONTHLY_PLAN_PAYMENT_LABEL.replace("/month", " a month")}.</p>
-            <div className="start__foot"><span className="start__hand">Save the routine once</span><span className="start__brand"><Mark size={26} color="#fff" tile="var(--ink)" />RefillRx</span></div>
-          </div>
-        </div>
-      </section>
-
-      <section className="ticket-section" aria-labelledby="ticket-title">
-        <div className="ticket">
-          <div className="ticket__left">
-            <div className="ticket__chips">
-              <span className="ticket__round" aria-hidden="true"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round"><path d="M9 5l7 7-7 7" /></svg></span>
-              <span className="ticket__brand"><Mark size={34} color="#fff" tile="var(--violet)" />RefillRx</span>
-            </div>
-            <h2 id="ticket-title">All your refills, one routine.</h2>
-          </div>
-          <div className="ticket__right">
-            <div className="ticket__pills" aria-hidden="true">
-              <div><Image src="/photos/teal-organiser.jpg" alt="" fill sizes="420px" /></div>
-              <div><Image src="/photos/teal-organiser.jpg" alt="" fill sizes="420px" /></div>
-            </div>
-            <svg className="ticket__squiggle" aria-hidden="true" width="150" height="110" viewBox="0 0 150 110"><path d="M8 80c20-60 40-60 40-20s-30 40-20 0 50-50 50 0-20 30 10 10 30-50 50-30" fill="none" stroke="var(--lime)" strokeWidth="7" strokeLinecap="round" /></svg>
-            <div className="ticket__copy">
-              <p>Every medicine keeps its own cycle.</p>
-              <div>
-                <span className="ticket__label">What you can see</span>
-                <ul>{visibleItems.map((item) => <li key={item}>{item}</li>)}</ul>
-              </div>
-            </div>
-          </div>
-        </div>
-        <div className="ticket-section__foot">
-          <span>One plan for each medicine you collect from Mani.</span>
-          <Link className="shadow-button" href="/sign-up">Start a refill plan <ArrowRight /></Link>
+        <div className="mani__foot">
+          <p>Built with Mani, a community pharmacy in Benin City, for people who collect the same medicines every month.</p>
+          <StartCta light href="#how" label="See how it works" icon={<ArrowUpRight />} />
         </div>
       </section>
 
-      <section className="community" id="mani" aria-labelledby="mani-title">
-        <h2 id="mani-title">Refills with <span className="community__pill">Mani <svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" aria-hidden="true"><path d="M8 8l9 4-4 1-1 4z" /><path d="M5 3v3M3 5h3M11 2v2M2 11h2" /></svg></span></h2>
-        <div className="community__photo">
-          <Image src="/photos/friends.jpg" alt="Two women laughing together in a park" fill sizes="(max-width: 900px) 100vw, 1100px" />
-          <svg className="community__flower" aria-hidden="true" viewBox="0 0 100 100"><path fill="#ff4fd8" d="M50 4c8 0 10 14 18 12s12-12 18-6-2 16 4 22 10 6 8 14-14 6-14 14 10 14 4 20-16-2-22 4-4 14-14 14-8-14-16-14-10 12-18 8 2-16-4-22-16-4-16-12 14-8 12-16-12-12-6-18 16 2 22-4S42 4 50 4z" /></svg>
+      <section className="chat" id="chat" aria-labelledby="chat-title">
+        <svg className="chat__swirl" viewBox="0 0 1440 900" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+          <path d="M-60 720C180 560 380 780 560 640S720 300 940 330 1180 620 1040 700 760 560 900 380 1260 140 1520 260" fill="none" stroke="#1d1d1d" strokeWidth="86" strokeLinecap="round" />
+          <circle cx="1250" cy="760" r="34" fill="#1d1d1d" />
+        </svg>
+        <div className="chat__head">
+          <h2 id="chat-title">Questions about a refill? Ask Mani in the app.</h2>
+          <Link className="chat__link" href="/dashboard/messages">Chat with Mani<span><ArrowUpRight size={18} /></span></Link>
         </div>
-        <p className="community__copy">Built with Mani, a community pharmacy in Benin City, for people who collect the same medicines every month.</p>
-        <Link className="community__link" href="#how">How it works <span><ArrowRight /></span></Link>
-        <svg className="community__hill" aria-hidden="true" viewBox="0 0 520 200"><path fill="#5a54f0" d="M0 200V120C40 30 170 20 230 120 260 40 400 10 470 110 500 150 520 200 520 200z" /></svg>
+        <div className="chat__thread" role="group" aria-label="Example conversation">
+          <div className="chat__row chat__row--me">
+            <div className="chat__face" aria-hidden="true"><Face /></div>
+            <p className="bubble"><Tail /><span className="bubble__who">You</span>Can I collect my refill after work today?</p>
+          </div>
+          <div className="chat__row chat__row--mani">
+            <p className="bubble"><Tail /><span className="bubble__who">Mani, Benin City</span>Yes. It’s ready, and we’re open until 7 pm.</p>
+            <div className="chat__face chat__face--mark" aria-hidden="true">M</div>
+          </div>
+        </div>
+        <p className="chat__note">Example conversation. Messages go to the pharmacy team at Mani, Benin City.</p>
       </section>
 
       <section className="install" id="install" aria-labelledby="install-title">
-        <p className="install__intro"><span id="install-title">Keep RefillRx on your home screen.</span><br /><span>It installs from your browser. No app store needed.</span></p>
-        <div className="install__stack">
-          <div className="install__card install__card--back" aria-hidden="true" />
-          <div className="install__card install__card--mid" aria-hidden="true" />
-          <div className="install__card install__card--front">
-            <Mark className="install__icon" size={128} color="#fff" tile="var(--ink)" />
-            <div className="install__text">
-              <b>RefillRx</b>
-              <span>Refills with Mani, Benin City</span>
-              <InstallButton />
-            </div>
-          </div>
+        <div className="install__dark">
+          <h2 id="install-title">Keep RefillRx on your home screen.<br /><span>It installs from your browser. No app store needed.</span></h2>
+          <InstallCard />
+        </div>
+        <div className="install__light"><AppPills /></div>
+      </section>
+
+      <section className="closing" aria-labelledby="closing-title">
+        <Image className="closing__photo" src="/photos/closing-sky.jpg" alt="" fill sizes="100vw" />
+        <div className="closing__copy">
+          <h2 id="closing-title">Set up your refills once. We’ll remind you every time.</h2>
+          <StartCta />
+        </div>
+        <div className="closing__facts">
+          <span><Download size={20} /><span>Installs from<br /><b>your browser</b></span></span>
+          <span><Calendar size={20} /><span>The service<br /><b>{monthlyFee}</b></span></span>
         </div>
       </section>
 
-      <footer className="footer">
-        <div className="footer__photo" aria-hidden="true" />
-        <div className="footer__shade" aria-hidden="true" />
-        <div className="footer__word">
-          <span>RefillRx</span>
-          <span className="footer__city">BENIN CITY</span>
-        </div>
-        <div className="footer__bar">
-          <nav aria-label="Footer">
-            <Link href="#how">How it works</Link>
-            <Link href="#install">Get the app</Link>
-            <Link href="/login">Sign in</Link>
-            <Link className="footer__start" href="/sign-up">Start a refill plan</Link>
+      <footer className="foot" aria-label="RefillRx">
+        <div className="foot__grid">
+          <div>
+            <p className="foot__word">RefillRx</p>
+            <div className="foot__meta">
+              <span>Refill plans</span>
+              <span>Mani, Benin City</span>
+              <span>{monthlyFee}</span>
+            </div>
+          </div>
+          <div className="foot__rule" aria-hidden="true" />
+          <nav className="foot__cluster" aria-label="Footer">
+            {footerLinks.map((link) => (
+              <Link
+                className={`foot-shape ${link.cls}`}
+                href={link.href}
+                key={link.label}
+                style={{ left: link.style.left, top: link.style.top, background: link.style.background, ["--r" as string]: link.style.rotate }}
+              >
+                {link.label}
+              </Link>
+            ))}
           </nav>
+        </div>
+        <div className="foot__base">
           <span>© 2026 RefillRx</span>
+          <span>Refills prepared by the pharmacy team at Mani, Benin City.</span>
         </div>
       </footer>
     </main>
