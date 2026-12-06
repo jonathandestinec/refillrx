@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 
-import { ArrowRight } from "../icons";
+import { Capsule, Download } from "../icons";
 
 type InstallPromptEvent = Event & { prompt: () => Promise<void>; userChoice: Promise<{ outcome: "accepted" | "dismissed" }> };
 
@@ -10,7 +10,7 @@ type InstallPromptEvent = Event & { prompt: () => Promise<void>; userChoice: Pro
  * Uses the browser's own install prompt where it offers one (Chrome, Edge,
  * Android). Elsewhere (Safari, iOS) it explains the manual step instead.
  */
-export default function InstallButton() {
+export default function InstallCard() {
   const [promptEvent, setPromptEvent] = useState<InstallPromptEvent | null>(null);
   const [state, setState] = useState<"idle" | "installed" | "manual">("idle");
 
@@ -41,14 +41,26 @@ export default function InstallButton() {
 
   return (
     <>
-      <button className="install__button" type="button" onClick={() => void install()} disabled={state === "installed"}>
-        {state === "installed" ? "Added to home screen" : "Add to home screen"} <ArrowRight />
-      </button>
-      {state === "manual" && (
-        <p className="install__manual" role="status">
-          In your browser’s menu, choose <b>Add to Home Screen</b> (on iPhone, tap Share first).
-        </p>
-      )}
+      <div className="install__card">
+        <span className="install__icon"><Capsule size={30} /></span>
+        <span className="install__text"><b>RefillRx</b><span>Refills with Mani, Benin City</span></span>
+        <button
+        className="install__button"
+        type="button"
+        onClick={() => void install()}
+        disabled={state === "installed"}
+        aria-label={state === "installed" ? "Added to Home Screen" : "Add to Home Screen"}
+      >
+          <Download />
+        </button>
+      </div>
+      <p className="install__hint" role="status">
+        {state === "installed"
+          ? "RefillRx is on your home screen."
+          : state === "manual"
+            ? "In your browser’s menu, choose Add to Home Screen."
+            : "On iPhone: Share, then Add to Home Screen."}
+      </p>
     </>
   );
 }

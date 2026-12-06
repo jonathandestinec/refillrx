@@ -42,16 +42,18 @@ export function Mark({ size = 26, color = "currentColor", accent = "var(--lime)"
 
 type BrandMarkProps = {
   href?: string;
-  /** "light" for use on photos and dark backgrounds, "dark" on light backgrounds. */
+  /** Kept for older call sites; the wordmark always sits on a white pill. */
   tone?: "light" | "dark";
+  /** Drop the pill when the wordmark sits inside another surface. */
+  bare?: boolean;
   className?: string;
 };
 
-export default function BrandMark({ href = "/", tone = "dark", className = "" }: BrandMarkProps) {
+/** The RefillRx wordmark on a white pill, as on every canvas screen. */
+export default function BrandMark({ href = "/", tone = "dark", bare = false, className = "" }: BrandMarkProps) {
   return (
-    <Link className={`brand-mark brand-mark--${tone} ${className}`.trim()} href={href} aria-label="RefillRx home">
-      <Mark />
-      <span>RefillRx</span>
+    <Link className={`brand-mark brand-mark--${tone}${bare ? " brand-mark--bare" : ""} ${className}`.trim()} href={href} aria-label="RefillRx home">
+      RefillRx
     </Link>
   );
 }

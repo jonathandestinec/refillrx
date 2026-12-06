@@ -3,7 +3,7 @@
 import { useRouter } from "next/navigation";
 import { useActionState, useEffect } from "react";
 
-import { ArrowUpRight } from "@/app/components/icons";
+import { Capsule } from "@/app/components/icons";
 import { saveRefillPlanDraft, type PlanDraftState } from "@/app/actions/refill-plan";
 import { MONTHLY_PLAN_PAYMENT_LABEL } from "@/lib/payments";
 
@@ -116,9 +116,9 @@ export default function NewPlanForm({ medicines, onSuccess }: { medicines: Medic
       </div>
 
       {state?.message && <p className={state.success ? "form-success" : "form-error"} role="status">{state.message}</p>}
-      <button className="start-cta start-cta--ink" disabled={pending || medicines.length === 0} type="submit">
+      <button className="start-cta" disabled={pending || medicines.length === 0} type="submit">
         <span className="start-cta__label">{pending ? "Saving details…" : "Save refill details"}</span>
-        <span className="start-cta__arrow"><ArrowUpRight /></span>
+        <span className="start-cta__arrow"><Capsule /></span>
       </button>
     </form>
   );

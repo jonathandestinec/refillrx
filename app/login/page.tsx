@@ -20,10 +20,11 @@ export default function LoginPage({
 }) {
   return (
     <AuthShell
-      photo="/photos/sign-in.jpg"
-      photoAlt="An older woman in a beaded collar sitting on a sofa at home"
-      focus={{ desktop: "60% 30%", mobile: "78% 20%" }}
-      eyebrow="RefillRx account"
+      photo="/photos/sign-in-pouch.jpg"
+      photoAlt="Hands slipping a blister pack of tablets into a blue pouch on a yellow background"
+      focus="50% 40%"
+      tint="#d9c6fb"
+      caption="Your refill plan, messages and pickup status, in one place."
       titleId="login-title"
       title="Welcome back."
       lede="Sign in to see your refill plan, messages and pickup status."

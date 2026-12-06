@@ -4,14 +4,35 @@ import { startTransition, useActionState, useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 
-import { ArrowUpRight } from "@/app/components/icons";
-import StageBar from "@/app/components/stage-bar";
+import { Calendar, Capsule, Pin } from "@/app/components/icons";
 import { requestRefill, type RefillOrderState } from "@/app/actions/refill-orders";
 import { isOlder, useLiveChannel } from "@/app/components/use-live-channel";
 
 const initialState: RefillOrderState = null;
 
-export default function RequestRefill({ planId, status, price, currency }: { planId: string; status?: string | null; price?: number | null; currency?: string | null }) {
+type PlanCardProps = {
+  planId: string;
+  medicine: string;
+  form?: string | null;
+  nextRefill: string;
+  status?: string | null;
+  price?: number | null;
+  currency?: string | null;
+};
+
+const statusChip: Record<string, { label: string; tone: string }> = {
+  requested: { label: "Requested", tone: "#fff" },
+  reviewing: { label: "In review", tone: "#fff" },
+  ready: { label: "Ready for pickup", tone: "var(--pink-soft)" },
+  completed: { label: "Collected", tone: "#fff" },
+  cancelled: { label: "Cancelled", tone: "var(--sand)" },
+};
+
+/**
+ * The plan's hero card: what the medicine is, when it is next due, where the
+ * current request stands and the next thing to do. Order updates arrive live.
+ */
+export default function RequestRefill({ planId, medicine, form, nextRefill, status, price, currency }: PlanCardProps) {
   const [state, action, pending] = useActionState(requestRefill, initialState);
   const [liveOrder, setLiveOrder] = useState({ status, price, currency, updatedAt: null as string | null });
   const router = useRouter();
@@ -74,50 +95,60 @@ export default function RequestRefill({ planId, status, price, currency }: { pla
     },
   );
 
-  if (liveOrder.status) {
-    const label = liveOrder.status === "ready" ? "Ready for pickup" : liveOrder.status === "reviewing" ? "In review" : liveOrder.status === "completed" ? "Collected" : liveOrder.status === "cancelled" ? "Cancelled" : "Requested";
-    const message = liveOrder.status === "ready" && liveOrder.price !== null && liveOrder.price !== undefined
-      ? `Your medicine is ready. Confirmed medicine price: ${liveOrder.currency === "NGN" ? "₦" : ""}${liveOrder.price.toLocaleString()}.`
-      : liveOrder.status === "ready"
-        ? "Your medicine is ready for pickup. Message Mani if you need to confirm anything."
-        : liveOrder.status === "reviewing"
-          ? "Mani is reviewing availability and private pricing."
-          : liveOrder.status === "completed"
-            ? "This refill was collected."
-            : liveOrder.status === "cancelled"
-              ? "This refill request was cancelled."
-              : "Mani has received your request and will review it privately.";
-    return (
-      <div className="plan-action plan-action--live" role="status">
-        <div className="plan-action__top">
-          <h3>Your refill request</h3>
-          <span className={`pill ${liveOrder.status === "ready" ? "pill--lime" : liveOrder.status === "cancelled" ? "pill--grey" : "pill--outline"}`}>{label}</span>
-        </div>
-        {liveOrder.status !== "cancelled" && <StageBar status={liveOrder.status} />}
-        <p>{message}</p>
-        <div className="plan-action__foot">
-          <Link className="plan-action__link" href={`/dashboard/messages#conversation-${planId}`}>Open conversation <ArrowUpRight size={16} /></Link>
-          <small className={`plan-action__live plan-action__live--${liveState}`}>{liveState === "connected" ? "Updates appear automatically." : liveState === "offline" ? "Live updates paused; checking every 25 seconds." : "Connecting to live updates…"}</small>
-        </div>
-      </div>
-    );
-  }
+  const current = liveOrder.status;
+  const chip = current ? statusChip[current] ?? statusChip.requested : { label: "Scheduled", tone: "#fff" };
+  const priceText = current === "ready" && liveOrder.price !== null && liveOrder.price !== undefined
+    ? `${liveOrder.currency === "NGN" || !liveOrder.currency ? "₦" : `${liveOrder.currency} `}${liveOrder.price.toLocaleString()}`
+    : null;
+  const message = !current
+    ? "Request your next refill when you want Mani to check availability."
+    : current === "ready"
+      ? priceText ? `Your medicine is ready. Confirmed medicine price: ${priceText}.` : "Your medicine is ready for pickup. Message Mani if you need to confirm anything."
+      : current === "reviewing"
+        ? "Mani is reviewing availability and private pricing. Updates appear automatically."
+        : current === "completed"
+          ? "This refill was collected."
+          : current === "cancelled"
+            ? "This refill request was cancelled. You can request it again."
+            : "Mani received your request and will review it privately.";
+  const canRequest = !current || current === "completed" || current === "cancelled";
+  const titleId = `plan-title-${planId}`;
 
   return (
-    <div className="plan-action">
-      <div>
-        <small>Next action</small>
-        <h3>Request your next refill</h3>
-        <p>Send the request when you want Mani to check availability.</p>
-        {state?.message && <p className={state.success ? "form-success" : "form-error"} role="status">{state.message}</p>}
+    <section className="plan-hero" aria-labelledby={titleId}>
+      <div className="plan-hero__chips">
+        <span className="chip" style={{ background: chip.tone }}><span className="chip__dot" aria-hidden="true" />{chip.label}</span>
+        <span className="chip">Plan active</span>
       </div>
-      <form action={action}>
-        <input type="hidden" name="plan_id" value={planId} />
-        <button className="start-cta start-cta--compact start-cta--ink" disabled={pending} type="submit">
-          <span className="start-cta__label">{pending ? "Sending request…" : "Request this refill"}</span>
-          <span className="start-cta__arrow"><ArrowUpRight /></span>
-        </button>
-      </form>
-    </div>
+      <h2 id={titleId}>{medicine}</h2>
+      {form && <p className="plan-hero__form">{form}</p>}
+      <p className="plan-hero__meta">
+        <span><Calendar />Next refill {nextRefill}</span>
+        <span><Pin />Mani, Benin City</span>
+      </p>
+      <div className="plan-hero__foot">
+        <div className="plan-hero__status" role="status">
+          <p>{message}</p>
+          {state?.message && !state.success && <p className="form-error">{state.message}</p>}
+          {current && current !== "completed" && current !== "cancelled" && (
+            <small className={`plan-hero__live plan-hero__live--${liveState}`}>
+              {liveState === "connected" ? "Live" : liveState === "offline" ? "Live updates paused; checking every 25 seconds." : "Connecting to live updates…"}
+            </small>
+          )}
+        </div>
+        <div className="plan-hero__actions">
+          {current && <Link className="btn-sec" href={`/dashboard/messages#conversation-${planId}`}>Open conversation</Link>}
+          {canRequest && (
+            <form action={action}>
+              <input type="hidden" name="plan_id" value={planId} />
+              <button className="start-cta start-cta--compact" disabled={pending} type="submit">
+                <span className="start-cta__label">{pending ? "Sending request…" : "Request this refill"}</span>
+                <span className="start-cta__arrow"><Capsule size={20} /></span>
+              </button>
+            </form>
+          )}
+        </div>
+      </div>
+    </section>
   );
 }

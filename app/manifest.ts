@@ -7,8 +7,8 @@ export default function manifest(): MetadataRoute.Manifest {
     description: "Keep recurring medicine refills on track with Mani.",
     start_url: "/",
     display: "standalone",
-    background_color: "#141a16",
-    theme_color: "#0d0d0c",
+    background_color: "#f2f2f2",
+    theme_color: "#111111",
     icons: [
       { src: "/icons/refillrx.svg", sizes: "any", type: "image/svg+xml", purpose: "any" },
       { src: "/icons/refillrx-192.png", sizes: "192x192", type: "image/png", purpose: "any" },

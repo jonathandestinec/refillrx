@@ -61,7 +61,7 @@ export default function IntroLoader() {
         <div className="intro__title">
           <span className="intro__word">RefillRx</span>
           <span className="intro__sub">
-            <span className="intro__cross"><Mark size={22} color="#f3f2ee" accent="#e4ff2e" /></span>
+            <span className="intro__cross"><Mark size={22} color="#f2f2f2" accent="var(--pink)" /></span>
             <span className="intro__subtext">MANI PHARMACY · BENIN CITY</span>
           </span>
         </div>

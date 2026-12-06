@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 
-import { ArrowUpRight } from "@/app/components/icons";
+import { Capsule } from "@/app/components/icons";
 import NewPlanForm, { type MedicineOption } from "@/app/dashboard/plans/new/new-plan-form";
 
 // Registration happens in a modal on the dashboard: the patient picks the
@@ -13,7 +13,7 @@ import NewPlanForm, { type MedicineOption } from "@/app/dashboard/plans/new/new-
 export default function NewPlanModal({
   medicines,
   label = "Register a refill plan",
-  className = "start-cta start-cta--compact start-cta--ink",
+  className = "start-cta start-cta--compact",
 }: {
   medicines: MedicineOption[];
   label?: string;
@@ -43,7 +43,7 @@ export default function NewPlanModal({
     <>
       <button className={className} type="button" onClick={() => setOpen(true)}>
         <span className="start-cta__label">{label}</span>
-        <span className="start-cta__arrow"><ArrowUpRight /></span>
+        <span className="start-cta__arrow"><Capsule /></span>
       </button>
       <dialog
         className="plan-modal"

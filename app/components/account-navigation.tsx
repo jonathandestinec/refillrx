@@ -87,7 +87,7 @@ export default function AccountNavigation({
       <BrandMark href={role === "patient" ? "/dashboard" : "/pharmacy"} tone={tone === "dark" ? "light" : "dark"} />
       <nav className="account-bar__nav" aria-label={role === "patient" ? "Patient account" : "Pharmacy workspace"}>{links}</nav>
       <div className="account-bar__who">
-        <span>{role === "patient" ? "Patient account" : "Pharmacy workspace · Mani, Benin City"}</span>
+        <span className="account-bar__who-label">{role === "patient" ? "Patient account" : "Pharmacy · Mani, Benin City"}</span>
         {signOut}
       </div>
       <details className="account-bar__menu">
