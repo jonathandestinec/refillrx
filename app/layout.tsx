@@ -6,7 +6,6 @@ import "./styles/home.css";
 import "./styles/auth.css";
 import "./styles/account.css";
 
-import IntroLoader from "./components/intro-loader";
 import PwaRegister from "./components/pwa-register";
 
 const sans = Urbanist({ subsets: ["latin"], weight: ["400", "500", "600", "700"], variable: "--font-sans", display: "swap" });
@@ -29,7 +28,6 @@ export default function RootLayout({ children }: { children: ReactNode }) {
       suppressHydrationWarning
     >
       <body>
-        <IntroLoader />
         {children}
         <PwaRegister />
       </body>
