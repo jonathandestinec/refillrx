@@ -1,7 +1,7 @@
 import { Suspense } from "react";
 import Link from "next/link";
 
-import BrandMark from "../components/brand-mark";
+import AuthShell from "../components/auth-shell";
 import LoginForm from "./login-form";
 
 type LoginSearchParams = Promise<{ message?: string | string[] }>;
@@ -19,17 +19,19 @@ export default function LoginPage({
   searchParams: LoginSearchParams;
 }) {
   return (
-    <main className="auth-shell">
-      <BrandMark className="auth-brand" />
-      <section className="auth-card" aria-labelledby="login-title">
-        <p className="eyebrow">RefillRx account</p>
-        <h1 id="login-title">Welcome back.</h1>
-        <p className="auth-intro">Sign in to see your refill plan, messages, and pickup status.</p>
-        <Suspense fallback={<LoginForm />}>
-          <LoginFormWithMessage searchParams={searchParams} />
-        </Suspense>
-        <p className="auth-switch">New to RefillRx? <Link href="/sign-up">Create an account</Link></p>
-      </section>
-    </main>
+    <AuthShell
+      photo="/photos/sign-in.jpg"
+      photoAlt="An older woman in a beaded collar sitting on a sofa at home"
+      focus={{ desktop: "60% 30%", mobile: "78% 20%" }}
+      eyebrow="RefillRx account"
+      titleId="login-title"
+      title="Welcome back."
+      lede="Sign in to see your refill plan, messages and pickup status."
+      footer={<>New to RefillRx? <Link href="/sign-up">Create an account</Link></>}
+    >
+      <Suspense fallback={<LoginForm />}>
+        <LoginFormWithMessage searchParams={searchParams} />
+      </Suspense>
+    </AuthShell>
   );
 }

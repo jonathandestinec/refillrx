@@ -1,14 +1,6 @@
 /* ===== Homepage ===== */
 .home { background: var(--ink); overflow-x: clip; }
 
-/* CTA: lime label + round white arrow */
-.start-cta { display: flex; align-items: center; gap: 6px; text-decoration: none; color: var(--ink); }
-.start-cta__label { flex: 1; display: flex; align-items: center; justify-content: center; height: 52px; padding: 0 22px; border-radius: 10px; background: var(--lime); font-size: 16px; font-weight: 600; white-space: nowrap; }
-.start-cta__arrow { flex: none; width: 52px; height: 52px; border-radius: 50%; background: #fff; display: grid; place-items: center; transition: transform 200ms var(--ease); }
-.start-cta:hover .start-cta__arrow { transform: rotate(45deg); }
-.start-cta--compact .start-cta__label { height: 46px; font-size: 15px; }
-.start-cta--compact .start-cta__arrow { width: 46px; height: 46px; }
-
 /* ---- Hero ---- */
 .hero { position: relative; height: max(100svh, 680px); max-height: 1000px; overflow: hidden; background: #2a1d12; }
 .hero__photo { object-fit: cover; animation: hero-drift 2.4s var(--ease) both; }
@@ -41,7 +33,6 @@
 .hero__with { margin: 0; text-align: right; color: rgba(255,255,255,.85); font-size: 12px; }
 @keyframes hero-drift { from { transform: scale(1.06); } to { transform: none; } }
 @keyframes fade-in { from { opacity: 0; } to { opacity: 1; } }
-@keyframes rise { from { opacity: 0; transform: translateY(16px); } to { opacity: 1; transform: none; } }
 
 /* ---- Statement (lime frame) ---- */
 .statement { position: relative; height: 920px; overflow: hidden; background: #2a2018; }

@@ -1,10 +1,14 @@
 import { connection } from "next/server";
 import { redirect } from "next/navigation";
 
+import Image from "next/image";
+import Link from "next/link";
+
 import AccountNavigation from "@/app/components/account-navigation";
 import PushNotificationOptIn from "@/app/components/push-notification-opt-in";
 import { MONTHLY_PLAN_PAYMENT_LABEL } from "@/lib/payments";
 import { formatDate } from "@/lib/date-format";
+import { addDaysToDate } from "@/lib/refill-reminders";
 import { createClient } from "@/lib/supabase/server";
 
 import PaymentCheckout from "./payment-checkout";
@@ -34,7 +38,7 @@ export default async function DashboardPage() {
 
   const { data: activePlansData } = await supabase
     .from("refill_plans")
-    .select("id, medicine_id, frequency_days, next_refill_date, status")
+    .select("id, medicine_id, frequency_days, next_refill_date, reminder_days, status")
     .eq("patient_id", claims.sub)
     .eq("status", "active")
     .order("updated_at", { ascending: false });
@@ -127,114 +131,127 @@ export default async function DashboardPage() {
     .order("name");
   const medicineOptions: MedicineOption[] = medicines ?? [];
 
+  const medicineLabel = (medicine?: { name: string; strength: string | null } | null) =>
+    medicine ? `${medicine.name}${medicine.strength ? ` ${medicine.strength}` : ""}` : "Medicine plan";
+  // The soonest refill across active plans, with the reminder that precedes it.
+  const nextPlan = [...activePlans].sort((a, b) => a.next_refill_date.localeCompare(b.next_refill_date))[0];
+  const nextReminder = nextPlan ? addDaysToDate(nextPlan.next_refill_date, -(nextPlan.reminder_days ?? 3)) : null;
+
   return (
-    <main className="account-shell">
+    <div className="account account--paper">
       <a className="skip-link" href="#account-main">Skip to main content</a>
-      <div className="account-app">
-        <AccountNavigation role="patient" userId={claims.sub} unreadMessages={unreadMessages} unreadNotifications={unreadNotifications} />
-        <section className="account-content account-content--patient" id="account-main" tabIndex={-1}>
-        <div className="account-intro">
-          <p className="eyebrow">Refill plan</p>
-          <h1>Your refill plans.</h1>
-          <p className="account-lede">{profile?.full_name ? `Welcome, ${profile.full_name}.` : "Your refill plans and messages appear here."} Mani confirms availability and medicine pricing privately.</p>
+      <AccountNavigation role="patient" userId={claims.sub} unreadMessages={unreadMessages} unreadNotifications={unreadNotifications} />
+      <main className="account-main dash" id="account-main" tabIndex={-1}>
+        <div className="dash__primary">
+          <div className="account-intro">
+            <p className="account-eyebrow">Refill plan</p>
+            <h1>Your refill plans.</h1>
+            <p className="account-lede">{profile?.full_name ? `Welcome, ${profile.full_name}.` : "Your refill plans and messages appear here."} Mani confirms availability and medicine pricing privately.</p>
+          </div>
+          <PushNotificationOptIn />
+          {activePlans.map((plan) => {
+            const medicine = activeMedicineById.get(plan.medicine_id);
+            const activeOrder = activeOrderByPlan.get(plan.id);
+            const titleId = `active-plan-title-${plan.id}`;
+            return (
+              <section className="plan-card" aria-labelledby={titleId} key={plan.id}>
+                <div className="plan-card__head">
+                  <span className="plan-card__kind"><span aria-hidden="true">✱</span>Active plan</span>
+                  <span className="pill pill--lime">Plan active</span>
+                </div>
+                <div>
+                  <h2 id={titleId}>{medicineLabel(medicine)}</h2>
+                  {(medicine?.brand || medicine?.dosage_form) && (
+                    <span className="plan-card__form">{[medicine?.brand, medicine?.dosage_form].filter(Boolean).join(" · ")}</span>
+                  )}
+                </div>
+                <dl className="plan-card__details">
+                  <div><dt>Next refill</dt><dd>{formatDate(plan.next_refill_date)}</dd></div>
+                  <div><dt>Refill frequency</dt><dd>Every {plan.frequency_days} days</dd></div>
+                  <div><dt>Pharmacy</dt><dd>Mani, Benin City</dd></div>
+                </dl>
+                <RequestRefill planId={plan.id} status={activeOrder?.status} price={activeOrder?.private_price_amount} currency={activeOrder?.private_price_currency} />
+              </section>
+            );
+          })}
+          {draft ? (
+            <section className="plan-card" aria-labelledby="draft-title">
+              <div className="plan-card__head">
+                <span className="plan-card__kind"><span aria-hidden="true">✱</span>Refill details saved</span>
+                <span className={`pill ${draftPayment?.status === "failed" ? "pill--red" : "pill--yellow"}`}>
+                  {draftPayment?.status === "failed" ? "Payment needs attention" : "Payment required"}
+                </span>
+              </div>
+              <div>
+                <h2 id="draft-title">{draftMedicine ? medicineLabel(draftMedicine) : "Medicine details saved"}</h2>
+                {(draftMedicine?.brand || draftMedicine?.dosage_form) && (
+                  <span className="plan-card__form">{[draftMedicine?.brand, draftMedicine?.dosage_form].filter(Boolean).join(" · ")}</span>
+                )}
+              </div>
+              <dl className="plan-card__details">
+                <div><dt>Next refill</dt><dd>{formatDate(draft.next_refill_date)}</dd></div>
+                <div><dt>Refill frequency</dt><dd>Every {draft.frequency_days} days</dd></div>
+                <div><dt>Pharmacy</dt><dd>Mani, Benin City</dd></div>
+              </dl>
+              <div className="plan-action plan-action--stack">
+                <p>Your medicine and refill date are saved. Pay {MONTHLY_PLAN_PAYMENT_LABEL} to activate the plan; Mani confirms availability and medicine pricing privately.</p>
+                <PaymentCheckout configured={paymentConfigured} failedBefore={draftPayment?.status === "failed"} />
+              </div>
+            </section>
+          ) : activePlans.length === 0 ? (
+            <section className="account-empty" aria-labelledby="empty-title">
+              <h2 id="empty-title">Register a medicine to begin.</h2>
+              <p>Add the medicine and the date you want Mani to prepare your next refill for.</p>
+              <NewPlanModal medicines={medicineOptions} />
+            </section>
+          ) : null}
         </div>
-        <PushNotificationOptIn />
-        {activePlans.length > 0 && (
-          <div className="account-plan-list" aria-label="Active refill plans">
-            {activePlans.map((plan) => {
-              const medicine = activeMedicineById.get(plan.medicine_id);
-              const activeOrder = activeOrderByPlan.get(plan.id);
-              const titleId = `active-plan-title-${plan.id}`;
-              return (
-                <section className="account-plan-card" aria-labelledby={titleId} key={plan.id}>
-                  <div className="account-plan-card__header">
-                    <div>
-                      <p className="eyebrow">Active plan</p>
-                      <h2 id={titleId}>
-                        {medicine?.name ?? "Medicine plan"}
-                        {medicine?.strength ? ` ${medicine.strength}` : ""}
-                      </h2>
-                      {medicine?.brand && <span>{medicine.brand} · {medicine.dosage_form ?? "Medicine"}</span>}
-                    </div>
-                    <span className="status-pill status-pill--lime">Plan active</span>
-                  </div>
-                  <div className="account-plan-card__details">
-                    <div><small>Next refill</small><strong>{formatDate(plan.next_refill_date)}</strong></div>
-                    <div><small>Refill frequency</small><strong>Every {plan.frequency_days} days</strong></div>
-                    <div><small>Pharmacy</small><strong>Mani, Benin City</strong></div>
-                  </div>
-                  <div className="account-action-panel">
-                    <div>
-                      <p className="eyebrow">Next action</p>
-                      <h3>{activeOrder ? "Your refill request" : "Request your next refill"}</h3>
-                      <p>{activeOrder ? "Mani is handling this request. Use the private conversation for availability or pickup questions." : "Send the request when you want Mani to check availability for your next refill."}</p>
-                    </div>
-                    <RequestRefill planId={plan.id} status={activeOrder?.status} price={activeOrder?.private_price_amount} currency={activeOrder?.private_price_currency} />
-                  </div>
-                </section>
-              );
-            })}
-          </div>
-        )}
-        {draft ? (
-          <section className="account-plan-card" aria-labelledby="draft-title">
-            <div className="account-plan-card__header">
-              <div>
-                <p className="eyebrow">Refill details saved</p>
-                <h2 id="draft-title">
-                  {draftMedicine?.name ?? "Medicine details saved"}
-                  {draftMedicine?.strength ? ` ${draftMedicine.strength}` : ""}
-                </h2>
-                {draftMedicine?.brand && <span>{draftMedicine.brand} · {draftMedicine.dosage_form ?? "Medicine"}</span>}
+        <aside className="dash__aside" aria-label="Refill summary">
+          {nextPlan && (
+            <div className="next-refill">
+              <Image src="/photos/pill-organiser.jpg" alt="" fill sizes="(max-width: 900px) 100vw, 380px" />
+              <div className="next-refill__card">
+                <small>Next refill</small>
+                <strong>{formatDate(nextPlan.next_refill_date)}</strong>
+                <span>
+                  {medicineLabel(activeMedicineById.get(nextPlan.medicine_id))}
+                  {nextReminder ? ` · reminder ${formatDate(nextReminder)}` : ""}
+                </span>
               </div>
-              <span className={`status-pill ${draftPayment?.status === "failed" ? "status-pill--red" : "status-pill--yellow"}`}>
-                {draftPayment?.status === "failed" ? "Payment needs attention" : "Payment required"}
-              </span>
             </div>
-            <div className="account-plan-card__details">
-              <div><small>Next refill</small><strong>{formatDate(draft.next_refill_date)}</strong></div>
-              <div><small>Refill frequency</small><strong>Every {draft.frequency_days} days</strong></div>
-              <div><small>Pharmacy</small><strong>Mani, Benin City</strong></div>
-            </div>
-            <p className="account-plan-card__note">Your medicine and refill date are saved. Pay {MONTHLY_PLAN_PAYMENT_LABEL} to activate the plan; Mani confirms availability and medicine pricing privately.</p>
-            <PaymentCheckout configured={paymentConfigured} failedBefore={draftPayment?.status === "failed"} />
+          )}
+          {(safeHistoryOrders.length > 0 || activePlans.length > 0) && (
+          <section className="history" id="history" aria-labelledby="history-title">
+            <h2 id="history-title">Your refill history</h2>
+            {safeHistoryOrders.length ? (
+              <>
+                <p className="history__count"><span>Last {safeHistoryOrders.length} {safeHistoryOrders.length === 1 ? "order" : "orders"}</span></p>
+                <ul className="history__list">
+                  {safeHistoryOrders.map((order) => {
+                    const medicine = historyMedicineById.get(order.medicine_id);
+                    const completed = order.status === "completed";
+                    return (
+                      <li key={order.id}>
+                        <span>
+                          <span className="history__name">{medicine ? medicineLabel(medicine) : "Medicine unavailable"}</span>
+                          <span className="history__date">Requested {formatDate(order.requested_at)}</span>
+                        </span>
+                        <span className={`pill ${completed ? "pill--lime" : "pill--grey"}`}>{completed ? "Collected" : "Cancelled"}</span>
+                      </li>
+                    );
+                  })}
+                </ul>
+              </>
+            ) : (
+              <p className="history__empty">Collected and cancelled refills will appear here.</p>
+            )}
           </section>
-        ) : activePlans.length === 0 ? (
-          <div className="account-empty-state">
-            <p className="eyebrow">No active plan</p>
-            <strong>Register a medicine to begin.</strong>
-            <span>Add the medicine and date you want Mani to prepare for your next refill.</span>
-            <NewPlanModal medicines={medicineOptions} />
-          </div>
-        ) : null}
-        <section className="account-history" id="history" aria-labelledby="history-title">
-            <div className="account-history__heading">
-              <div>
-                <p className="eyebrow">Previous refills</p>
-                <h2 id="history-title">Your refill history</h2>
-              </div>
-              {safeHistoryOrders.length > 0 && (
-                <span>Last {safeHistoryOrders.length} {safeHistoryOrders.length === 1 ? "order" : "orders"}</span>
-              )}
-            </div>
-            {safeHistoryOrders.length ? <div className="account-history__list">
-              {safeHistoryOrders.map((order) => {
-                const medicine = historyMedicineById.get(order.medicine_id);
-                const completed = order.status === "completed";
-                return (
-                  <div className="account-history__item" key={order.id}>
-                    <div>
-                      <strong>{medicine?.name ?? "Medicine unavailable"}{medicine?.strength ? ` ${medicine.strength}` : ""}</strong>
-                      <span>Requested {formatDate(order.requested_at)}</span>
-                    </div>
-                    <span className={`status-pill ${completed ? "status-pill--lime" : "status-pill--grey"}`}>{completed ? "Collected" : "Cancelled"}</span>
-                  </div>
-                );
-              })}
-            </div> : <p className="account-history__empty">Completed or cancelled refills will appear here.</p>}
-        </section>
-        </section>
-      </div>
-    </main>
+          )}
+          {activePlans.length > 0 && !draft && (
+            <Link className="dash__new-plan" href="/dashboard/plans/new">+ New refill plan</Link>
+          )}
+        </aside>
+      </main>
+    </div>
   );
 }

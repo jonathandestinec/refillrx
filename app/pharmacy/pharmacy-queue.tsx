@@ -1,9 +1,9 @@
 "use client";
 
-import { startTransition, useEffect, useState } from "react";
+import { startTransition, useEffect, useState, type ReactNode } from "react";
 
 import { createClient } from "@/lib/supabase/client";
-import { formatDate } from "@/lib/date-format";
+import { formatDate, formatDateTime } from "@/lib/date-format";
 
 import OrderControls from "./order-controls";
 
@@ -28,8 +28,11 @@ type PharmacyOrder = {
 
 const openStatuses = ["requested", "reviewing", "ready"];
 
-export default function PharmacyQueue({ initialOrders, initialHistory }: { initialOrders: PharmacyOrder[]; initialHistory: PharmacyOrder[] }) {
+const statusLabel = (status: string) => (status === "ready" ? "Ready for pickup" : status === "reviewing" ? "In review" : "Requested");
+
+export default function PharmacyQueue({ initialOrders, initialHistory, intro }: { initialOrders: PharmacyOrder[]; initialHistory: PharmacyOrder[]; intro: ReactNode }) {
   const [orders, setOrders] = useState(initialOrders);
+  const [selectedId, setSelectedId] = useState<string | null>(initialOrders[0]?.id ?? null);
   const [history, setHistory] = useState(initialHistory);
   const [liveState, setLiveState] = useState<"connecting" | "connected" | "error">("connecting");
 
@@ -101,71 +104,113 @@ export default function PharmacyQueue({ initialOrders, initialHistory }: { initi
     };
   }, []);
 
+  // On narrow screens the ticket sits below the list, so bring it into view.
+  const selectOrder = (orderId: string) => {
+    setSelectedId(orderId);
+    if (!window.matchMedia("(max-width: 1080px)").matches) return;
+    const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    requestAnimationFrame(() => document.getElementById("queue-ticket")?.scrollIntoView({ behavior: reduce ? "auto" : "smooth", block: "start" }));
+  };
+  const selected = orders.find((order) => order.id === selectedId) ?? orders[0];
+  const medicineLabel = (order: PharmacyOrder) =>
+    order.medicine ? `${order.medicine.name}${order.medicine.strength ? ` ${order.medicine.strength}` : ""}` : "Medicine unavailable";
+  const patientName = (order: PharmacyOrder) => order.patient?.full_name ?? "Patient record unavailable";
+
   return (
-    <section className="pharmacy-queue" aria-labelledby="queue-title">
-      <div className="pharmacy-queue__header">
-        <div>
-          <p className="eyebrow">Open requests</p>
-          <h2 id="queue-title">Requests needing attention</h2>
-        </div>
-        <div className="pharmacy-queue__summary">
-          <span className="queue-count">{orders.length} {orders.length === 1 ? "request" : "requests"}</span>
-          <small className={`pharmacy-order-status__live pharmacy-order-status__live--${liveState}`}>
-            {liveState === "connected" ? "Live queue" : liveState === "error" ? "Refresh needed" : "Connecting…"}
-          </small>
-        </div>
+    <div className="queue">
+      <div className="queue__aside">
+        {intro}
+        <section className="queue__open" aria-labelledby="queue-title">
+          <div className="queue__open-head">
+            <h2 id="queue-title">Open requests · {orders.length}</h2>
+            <span className={`queue__live queue__live--${liveState}`}>
+              {liveState === "connected" ? "Live queue" : liveState === "error" ? "Refresh for new requests" : "Connecting…"}
+            </span>
+          </div>
+          {orders.length ? (
+            <ul className="queue__list">
+              {orders.map((order) => (
+                <li key={order.id}>
+                  <button
+                    className="queue__row"
+                    type="button"
+                    aria-pressed={order.id === selected?.id}
+                    aria-controls="queue-ticket"
+                    onClick={() => selectOrder(order.id)}
+                  >
+                    <span className="queue__row-text">
+                      <strong>{medicineLabel(order)}</strong>
+                      <span>{patientName(order)} · for {formatDate(order.requested_for)}</span>
+                    </span>
+                    <span className={`pill ${order.status === "reviewing" ? "pill--lime" : order.status === "ready" ? "pill--outline" : "pill--grey"}`}>{statusLabel(order.status)}</span>
+                  </button>
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <p className="queue__empty">No open requests. New ones appear here as soon as a patient asks for a refill.</p>
+          )}
+        </section>
+        <section className="queue__history" id="history" aria-labelledby="pharmacy-history-title">
+          <p className="account-eyebrow">Request history</p>
+          <h2 id="pharmacy-history-title">Recent outcomes</h2>
+          {history.length ? (
+            <ul>
+              {history.map((order) => (
+                <li key={order.id}>
+                  <span>
+                    <strong>{medicineLabel(order)}</strong>
+                    <span>{patientName(order)} · requested {formatDate(order.requested_at)}</span>
+                  </span>
+                  <span className={`pill ${order.status === "completed" ? "pill--lime" : "pill--grey"}`}>{order.status === "completed" ? "Collected" : "Cancelled"}</span>
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <p className="queue__empty">Collected and cancelled requests will appear here.</p>
+          )}
+        </section>
       </div>
-      {orders.length ? orders.map((order) => (
-        <article className="pharmacy-queue__item" key={order.id}>
-          <div className="pharmacy-queue__topline">
-            <div>
-              <p className="eyebrow">Patient refill request</p>
-              <h2>{order.medicine?.name ?? "Medicine unavailable"}{order.medicine?.strength ? ` ${order.medicine.strength}` : ""}</h2>
-              <p>{order.medicine?.brand ?? "Medicine details"}{order.medicine?.dosage_form ? ` · ${order.medicine.dosage_form}` : ""}</p>
+      {selected ? (
+        <article className="ticket" id="queue-ticket" aria-labelledby={`ticket-${selected.id}`} key={selected.id}>
+          <div className="ticket__info">
+            <div className="ticket__head">
+              <span>Patient refill request</span>
+              <span className={`pill ${selected.status === "reviewing" ? "pill--lime" : selected.status === "ready" ? "pill--outline" : "pill--grey"}`}>{statusLabel(selected.status)}</span>
             </div>
+            <div>
+              <h2 id={`ticket-${selected.id}`}>{medicineLabel(selected)}</h2>
+              {(selected.medicine?.brand || selected.medicine?.dosage_form) && (
+                <span className="ticket__form">{[selected.medicine?.brand, selected.medicine?.dosage_form].filter(Boolean).join(" · ")}</span>
+              )}
+            </div>
+            <dl className="ticket__details">
+              <div><dt>Patient</dt><dd>{patientName(selected)}</dd></div>
+              <div><dt>Requested for</dt><dd>{formatDate(selected.requested_for)}</dd></div>
+              <div><dt>Requested</dt><dd>{formatDateTime(selected.requested_at)}</dd></div>
+            </dl>
+            {selected.patient_note && (
+              <p className="ticket__note"><small>Patient note</small>{selected.patient_note}</p>
+            )}
+            <a className="ticket__chat" href={`/pharmacy/messages#conversation-${selected.id}`}>Message {selected.patient?.full_name ?? "the patient"}</a>
           </div>
-          <div className="pharmacy-queue__details">
-            <div><small>Patient</small><strong>{order.patient?.full_name ?? "Patient record unavailable"}</strong></div>
-            <div><small>Requested for</small><strong>{formatDate(order.requested_for)}</strong></div>
-            <div><small>Requested</small><strong>{formatDate(order.requested_at)}</strong></div>
+          <div className="ticket__review">
+            <OrderControls
+              orderId={selected.id}
+              status={selected.status}
+              availabilityConfirmed={selected.availability_confirmed}
+              privatePriceAmount={selected.private_price_amount}
+              reviewedAt={selected.reviewed_at}
+              referencePrice={selected.medicine?.reference_price_ngn ?? null}
+            />
           </div>
-          {order.patient_note && <p className="pharmacy-queue__instructions"><strong>Patient note</strong>{order.patient_note}</p>}
-          <OrderControls
-            orderId={order.id}
-            status={order.status}
-            availabilityConfirmed={order.availability_confirmed}
-            privatePriceAmount={order.private_price_amount}
-            reviewedAt={order.reviewed_at}
-            referencePrice={order.medicine?.reference_price_ngn ?? null}
-          />
         </article>
-      )) : (
-        <div className="account-empty-state">
-          <p className="eyebrow">Open requests</p>
-          <strong>The queue is empty.</strong>
-          <span>New patient refill requests will appear here automatically.</span>
-        </div>
+      ) : (
+        <section className="ticket ticket--empty" aria-labelledby="queue-empty-title">
+          <h2 id="queue-empty-title">The queue is clear.</h2>
+          <p>When a patient requests a refill, it opens here for you to confirm availability and the private price.</p>
+        </section>
       )}
-      <section className="pharmacy-history" id="history" aria-labelledby="pharmacy-history-title">
-          <div className="pharmacy-history__heading">
-            <div>
-              <p className="eyebrow">Request history</p>
-              <h2 id="pharmacy-history-title">Recent outcomes</h2>
-            </div>
-            <span>Last {history.length} {history.length === 1 ? "order" : "orders"}</span>
-          </div>
-          {history.length ? <div className="pharmacy-history__list">
-            {history.map((order) => (
-              <div className="pharmacy-history__item" key={order.id}>
-                <div>
-                  <strong>{order.medicine?.name ?? "Medicine unavailable"}{order.medicine?.strength ? ` ${order.medicine.strength}` : ""}</strong>
-                  <span>{order.patient?.full_name ?? "Patient record unavailable"} · Requested {formatDate(order.requested_at)}</span>
-                </div>
-                <span className={`status-pill ${order.status === "completed" ? "status-pill--lime" : "status-pill--grey"}`}>{order.status === "completed" ? "Collected" : "Cancelled"}</span>
-              </div>
-            ))}
-          </div> : <p className="pharmacy-history__empty">Completed or cancelled requests will appear here.</p>}
-      </section>
-    </section>
+    </div>
   );
 }

@@ -2,6 +2,7 @@
 
 import { useActionState, useEffect } from "react";
 
+import { ArrowUpRight } from "@/app/components/icons";
 import { saveRefillPlanDraft, type PlanDraftState } from "@/app/actions/refill-plan";
 import { MONTHLY_PLAN_PAYMENT_LABEL } from "@/lib/payments";
 
@@ -109,9 +110,10 @@ export default function NewPlanForm({ medicines, onSuccess }: { medicines: Medic
         <span>The monthly service is {MONTHLY_PLAN_PAYMENT_LABEL}. Mani confirms availability and medicine pricing privately after your plan details are saved.</span>
       </div>
 
-      {state?.message && <p className={state.success ? "plan-success" : "auth-error"} role="status">{state.message}</p>}
-      <button className="button button--dark plan-submit" disabled={pending || medicines.length === 0} type="submit">
-        {pending ? "Saving details…" : "Save refill details"}
+      {state?.message && <p className={state.success ? "form-success" : "form-error"} role="status">{state.message}</p>}
+      <button className="start-cta start-cta--ink" disabled={pending || medicines.length === 0} type="submit">
+        <span className="start-cta__label">{pending ? "Saving details…" : "Save refill details"}</span>
+        <span className="start-cta__arrow"><ArrowUpRight /></span>
       </button>
     </form>
   );

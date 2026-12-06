@@ -5,6 +5,7 @@ import { usePathname, useRouter } from "next/navigation";
 import { useEffect } from "react";
 
 import BrandMark from "./brand-mark";
+import { Menu } from "./icons";
 import { createClient } from "@/lib/supabase/client";
 
 type AccountRole = "patient" | "pharmacist";
@@ -33,11 +34,14 @@ export default function AccountNavigation({
   userId,
   unreadMessages = 0,
   unreadNotifications = 0,
+  tone = "light",
 }: {
   role: AccountRole;
   userId: string;
   unreadMessages?: number;
   unreadNotifications?: number;
+  /** Matches the page behind the header: paper, black (messages, pharmacy) or the sky gradient. */
+  tone?: "light" | "dark" | "glass";
 }) {
   const pathname = usePathname();
   const router = useRouter();
@@ -48,7 +52,7 @@ export default function AccountNavigation({
     const supabase = createClient();
     const refreshCounts = () => {
       // Server render computes each count from policies; this refreshes the
-      // whole route payload so sidebar badges stay exact.
+      // whole route payload so header badges stay exact.
       router.refresh();
     };
     const channel = supabase
@@ -80,37 +84,51 @@ export default function AccountNavigation({
     };
   }, [userId, role, router]);
 
+  const totalUnread = unreadMessages + unreadNotifications;
+  const badgeFor = (item: NavigationItem) => {
+    if (!item.badge) return null;
+    const count = item.badge === "notifications" ? unreadNotifications : unreadMessages;
+    if (count <= 0) return null;
+    const noun = item.badge === "messages" ? (count === 1 ? "message" : "messages") : count === 1 ? "notification" : "notifications";
+    return <span className="account-bar__badge" aria-label={`${count} unread ${noun}`}>{count}</span>;
+  };
+  const links = items.map((item) => {
+    const itemPath = item.href.split("#")[0];
+    const active = !item.href.includes("#") && pathname === itemPath;
+    return (
+      <Link className="account-bar__link" href={item.href} key={item.href} aria-current={active ? "page" : undefined}>
+        {item.label}
+        {badgeFor(item)}
+      </Link>
+    );
+  });
+  const signOut = (
+    <form action="/auth/signout" method="post">
+      <button className="account-bar__signout" type="submit">Sign out</button>
+    </form>
+  );
+
   return (
-    <aside className="account-sidebar">
-      <div className="account-sidebar__brand">
-        <BrandMark className="brand-mark--dark" />
-        <span>{role === "patient" ? "Patient account" : "Pharmacy workspace"}</span>
+    <header className={`account-bar account-bar--${tone}`}>
+      <BrandMark href={role === "patient" ? "/dashboard" : "/pharmacy"} tone={tone === "dark" ? "light" : "dark"} />
+      <nav className="account-bar__nav" aria-label={role === "patient" ? "Patient account" : "Pharmacy workspace"}>{links}</nav>
+      <div className="account-bar__who">
+        <span>{role === "patient" ? "Patient account" : "Pharmacy workspace · Mani, Benin City"}</span>
+        {signOut}
       </div>
-      <nav className="account-sidebar__nav" aria-label={`${role} navigation`}>
-        <p className="account-sidebar__label">Workspace</p>
-        {items.map((item) => {
-          const itemPath = item.href.split("#")[0];
-          const active = !item.href.includes("#") && pathname === itemPath;
-          const liveCount = item.badge === "notifications" ? unreadNotifications : unreadMessages;
-          const showBadge = item.badge && liveCount > 0;
-          return (
-            <Link className={`account-sidebar__link${active ? " account-sidebar__link--active" : ""}`} href={item.href} key={item.href} aria-current={active ? "page" : undefined}>
-              <span aria-hidden="true" className="account-sidebar__link-dot" />
-              <span>{item.label}</span>
-              {showBadge && <span className="account-sidebar__unread" aria-label={`${liveCount} unread ${item.badge === "messages" ? (liveCount === 1 ? "message" : "messages") : liveCount === 1 ? "notification" : "notifications"}`}>{liveCount}</span>}
-            </Link>
-          );
-        })}
-      </nav>
-      <div className="account-sidebar__footer">
-        <div>
-          <span className="account-sidebar__label">Pharmacy</span>
-          <strong>Mani, Benin City</strong>
+      <details className="account-bar__menu">
+        <summary aria-label={totalUnread > 0 ? `Open menu, ${totalUnread} unread` : "Open menu"}>
+          <Menu />
+          {totalUnread > 0 && <span className="account-bar__dot" aria-hidden="true" />}
+        </summary>
+        <div className="account-bar__menu-panel">
+          <nav aria-label={role === "patient" ? "Patient account" : "Pharmacy workspace"}>{links}</nav>
+          <div className="account-bar__menu-foot">
+            <span>{role === "patient" ? "Patient account" : "Pharmacy workspace · Mani, Benin City"}</span>
+            {signOut}
+          </div>
         </div>
-        <form action="/auth/signout" method="post">
-          <button className="text-button" type="submit">Sign out</button>
-        </form>
-      </div>
-    </aside>
+      </details>
+    </header>
   );
 }

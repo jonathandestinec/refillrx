@@ -1,10 +1,11 @@
 "use client";
 
-import { useActionState } from "react";
-import { startTransition, useEffect, useState } from "react";
+import { startTransition, useActionState, useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 
+import { ArrowUpRight } from "@/app/components/icons";
+import StageBar from "@/app/components/stage-bar";
 import { requestRefill, type RefillOrderState } from "@/app/actions/refill-orders";
 import { createClient } from "@/lib/supabase/client";
 
@@ -67,7 +68,7 @@ export default function RequestRefill({ planId, status, price, currency }: { pla
   }, [planId, router]);
 
   if (liveOrder.status) {
-    const label = liveOrder.status === "ready" ? "Ready for pickup" : liveOrder.status === "reviewing" ? "Being reviewed" : liveOrder.status === "completed" ? "Completed" : liveOrder.status === "cancelled" ? "Cancelled" : "Request sent";
+    const label = liveOrder.status === "ready" ? "Ready for pickup" : liveOrder.status === "reviewing" ? "In review" : liveOrder.status === "completed" ? "Collected" : liveOrder.status === "cancelled" ? "Cancelled" : "Requested";
     const message = liveOrder.status === "ready" && liveOrder.price !== null && liveOrder.price !== undefined
       ? `Your medicine is ready. Confirmed medicine price: ${liveOrder.currency === "NGN" ? "₦" : ""}${liveOrder.price.toLocaleString()}.`
       : liveOrder.status === "ready"
@@ -75,29 +76,41 @@ export default function RequestRefill({ planId, status, price, currency }: { pla
         : liveOrder.status === "reviewing"
           ? "Mani is reviewing availability and private pricing."
           : liveOrder.status === "completed"
-            ? "This refill was completed."
+            ? "This refill was collected."
             : liveOrder.status === "cancelled"
               ? "This refill request was cancelled."
               : "Mani has received your request and will review it privately.";
     return (
-      <div className="refill-request-status" role="status">
-        <strong>{label}</strong>
-        <span>{message}</span>
-        <small className={`refill-request-status__live refill-request-status__live--${liveState}`}>{liveState === "connected" ? "Updates appear automatically." : liveState === "error" ? "Refresh to check for updates." : "Connecting to live updates…"}</small>
-        <Link className="refill-request-status__link" href={`/dashboard/messages#conversation-${planId}`}>Open conversation</Link>
+      <div className="plan-action plan-action--live" role="status">
+        <div className="plan-action__top">
+          <h3>Your refill request</h3>
+          <span className={`pill ${liveOrder.status === "ready" ? "pill--lime" : liveOrder.status === "cancelled" ? "pill--grey" : "pill--outline"}`}>{label}</span>
+        </div>
+        {liveOrder.status !== "cancelled" && <StageBar status={liveOrder.status} />}
+        <p>{message}</p>
+        <div className="plan-action__foot">
+          <Link className="plan-action__link" href={`/dashboard/messages#conversation-${planId}`}>Open conversation <ArrowUpRight size={16} /></Link>
+          <small className={`plan-action__live plan-action__live--${liveState}`}>{liveState === "connected" ? "Updates appear automatically." : liveState === "error" ? "Refresh to check for updates." : "Connecting to live updates…"}</small>
+        </div>
       </div>
     );
   }
 
   return (
-    <div className="refill-request">
+    <div className="plan-action">
+      <div>
+        <small>Next action</small>
+        <h3>Request your next refill</h3>
+        <p>Send the request when you want Mani to check availability.</p>
+        {state?.message && <p className={state.success ? "form-success" : "form-error"} role="status">{state.message}</p>}
+      </div>
       <form action={action}>
         <input type="hidden" name="plan_id" value={planId} />
-        <button className="button button--dark" disabled={pending} type="submit">
-          {pending ? "Sending request…" : "Request this refill"} <span aria-hidden="true">↗</span>
+        <button className="start-cta start-cta--compact start-cta--ink" disabled={pending} type="submit">
+          <span className="start-cta__label">{pending ? "Sending request…" : "Request this refill"}</span>
+          <span className="start-cta__arrow"><ArrowUpRight /></span>
         </button>
       </form>
-      {state?.message && <p className={state.success ? "refill-request-status" : "auth-error"} role="status">{state.message}</p>}
     </div>
   );
 }

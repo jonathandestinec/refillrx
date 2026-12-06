@@ -1,19 +1,21 @@
 import Link from "next/link";
 
-import BrandMark from "../components/brand-mark";
+import AuthShell from "../components/auth-shell";
 import SignUpForm from "./sign-up-form";
 
 export default function SignUpPage() {
   return (
-    <main className="auth-shell">
-      <BrandMark className="auth-brand" />
-      <section className="auth-card" aria-labelledby="signup-title">
-        <p className="eyebrow">Start your refill routine</p>
-        <h1 id="signup-title">Keep the next refill within reach.</h1>
-        <p className="auth-intro">Create a patient account to register a plan and stay connected to Mani.</p>
-        <SignUpForm />
-        <p className="auth-switch">Already have an account? <Link href="/login">Sign in</Link></p>
-      </section>
-    </main>
+    <AuthShell
+      photo="/photos/sign-up.jpg"
+      photoAlt="A young woman relaxing on a grey sofa, smiling"
+      focus={{ desktop: "30% 40%", mobile: "22% 30%" }}
+      eyebrow="Start your refill routine"
+      titleId="signup-title"
+      title="Keep the next refill within reach."
+      lede="Create a patient account to register a plan and stay connected to Mani."
+      footer={<>Already have an account? <Link href="/login">Sign in</Link></>}
+    >
+      <SignUpForm />
+    </AuthShell>
   );
 }

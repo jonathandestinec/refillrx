@@ -4,6 +4,7 @@ import Script from "next/script";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 
+import { ArrowUpRight } from "@/app/components/icons";
 import { MONTHLY_PLAN_PAYMENT_LABEL } from "@/lib/payments";
 
 declare global {
@@ -102,9 +103,9 @@ export default function PaymentCheckout({ configured, failedBefore = false }: { 
     <div className="payment-checkout">
       {configured && <Script src="https://js.paystack.co/v2/inline.js" strategy="afterInteractive" onReady={() => setScriptReady(true)} />}
       {configured ? (
-        <button className="button button--dark" type="button" onClick={() => void startPayment()} disabled={busy}>
-          {state === "initializing" ? "Preparing payment…" : state === "checkout" ? "Checkout open…" : state === "verifying" ? "Confirming payment…" : paymentReference ? "Check payment status" : `Pay ${MONTHLY_PLAN_PAYMENT_LABEL} and activate plan`}
-          <span aria-hidden="true">↗</span>
+        <button className="start-cta start-cta--compact start-cta--ink" type="button" onClick={() => void startPayment()} disabled={busy}>
+          <span className="start-cta__label">{state === "initializing" ? "Preparing payment…" : state === "checkout" ? "Checkout open…" : state === "verifying" ? "Confirming payment…" : paymentReference ? "Check payment status" : `Pay ${MONTHLY_PLAN_PAYMENT_LABEL} and activate plan`}</span>
+          <span className="start-cta__arrow"><ArrowUpRight /></span>
         </button>
       ) : null}
       <p className={`payment-checkout__message payment-checkout__message--${state}`} role="status" aria-live="polite">

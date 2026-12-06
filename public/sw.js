@@ -1,10 +1,10 @@
-const CACHE_NAME = "refillrx-shell-v4";
+const CACHE_NAME = "refillrx-shell-v5";
 const IS_DEVELOPMENT =
   new URL(self.location.href).searchParams.has("dev") ||
   self.location.hostname === "localhost" ||
   self.location.hostname === "127.0.0.1";
 // Pages and assets that make sense with no connection at all.
-const APP_SHELL = ["/", "/offline", "/manifest.webmanifest", "/icons/refillrx.svg", "/icons/refillrx-192.png"];
+const APP_SHELL = ["/", "/offline", "/manifest.webmanifest", "/icons/refillrx.svg", "/icons/refillrx-192.png", "/photos/pill-organiser.jpg"];
 
 self.addEventListener("install", (event) => {
   event.waitUntil(

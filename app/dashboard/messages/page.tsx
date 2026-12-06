@@ -1,7 +1,10 @@
+import Link from "next/link";
 import { connection } from "next/server";
 import { redirect } from "next/navigation";
 
 import AccountNavigation from "@/app/components/account-navigation";
+import { ArrowUpRight } from "@/app/components/icons";
+import MessagesLayout, { MessagesBackdrop, type ThreadSummary } from "@/app/components/messages-layout";
 import OrderChat from "@/app/components/order-chat";
 import { formatDate } from "@/lib/date-format";
 import { createClient } from "@/lib/supabase/server";
@@ -58,44 +61,51 @@ export default async function PatientMessagesPage() {
     .is("read_at", null);
   const unreadNotifications = unreadNotificationRows?.length ?? 0;
 
+  const label = (medicine?: { name: string; strength: string | null } | null) =>
+    medicine ? `${medicine.name}${medicine.strength ? ` ${medicine.strength}` : ""}` : "Medicine unavailable";
+  const threads: ThreadSummary[] = activeOrders.map((order) => ({
+    id: order.id,
+    anchor: `conversation-${order.plan_id ?? order.id}`,
+    medicine: label(medicineById.get(order.medicine_id)),
+    status: order.status,
+  }));
+
   return (
-    <main className="account-shell">
+    <div className="account account--dark">
+      <MessagesBackdrop />
       <a className="skip-link" href="#account-main">Skip to main content</a>
-      <div className="account-app">
-        <AccountNavigation role="patient" userId={patientId} unreadMessages={unreadMessages} unreadNotifications={unreadNotifications} />
-        <section className="account-content messages-page" id="account-main" tabIndex={-1}>
-          <div className="account-intro">
-            <p className="eyebrow">Patient messages</p>
-            <h1>Messages about your active refills.</h1>
-            <p className="account-lede">Keep availability, private pricing, and pickup questions with the refill they belong to.</p>
-          </div>
-          {activeOrders.length ? (
-            <div className="messages-page__list">
-            {activeOrders.map((order) => {
-              const medicine = medicineById.get(order.medicine_id);
-              const orderMessages = messagesByOrder.get(order.id) ?? [];
-              const status = order.status === "ready" ? "Ready for pickup" : order.status === "reviewing" ? "Under review" : "Request sent";
-              return <section className="messages-page__conversation" id={`conversation-${order.plan_id ?? order.id}`} aria-labelledby={`active-conversation-${order.id}`} key={order.id}>
-              <div className="messages-page__context">
-                <div>
-                  <p className="eyebrow">Active refill</p>
-                  <h2 id={`active-conversation-${order.id}`}>{medicine?.name ?? "Medicine unavailable"}{medicine?.strength ? ` ${medicine.strength}` : ""}</h2>
-                  <span>{medicine?.brand ?? "Medicine details"} · {status} · Requested {formatDate(order.requested_at)}</span>
-                </div>
-              </div>
-              <OrderChat orderId={order.id} viewerId={patientId} participantLabel="Mani" messages={orderMessages} />
-            </section>;
-            })}
-            </div>
-          ) : (
-            <div className="account-empty-state">
-              <p className="eyebrow">No active conversation</p>
-              <strong>Messages appear beside an active refill.</strong>
-              <span>Request a refill from your overview when you need to ask Mani about availability or pickup.</span>
-            </div>
-          )}
-        </section>
-      </div>
-    </main>
+      <AccountNavigation role="patient" tone="dark" userId={patientId} unreadMessages={unreadMessages} unreadNotifications={unreadNotifications} />
+      <MessagesLayout
+        eyebrow="Patient messages"
+        title="Messages about your active refills."
+        lede="Keep availability, private pricing and pickup questions with the refill they belong to."
+        threads={threads}
+        empty={
+          <section className="messages__empty" aria-labelledby="no-conversation">
+            <h2 id="no-conversation">No open refill to talk about yet.</h2>
+            <p>A conversation with Mani opens when you request a refill. Request one from your overview when you need to ask about availability or pickup.</p>
+            <Link className="start-cta start-cta--compact" href="/dashboard">
+              <span className="start-cta__label">Go to your overview</span>
+              <span className="start-cta__arrow"><ArrowUpRight /></span>
+            </Link>
+          </section>
+        }
+      >
+        {activeOrders.map((order) => {
+          const medicine = medicineById.get(order.medicine_id);
+          return (
+            <section className="messages__thread" id={`conversation-${order.plan_id ?? order.id}`} aria-label={`Conversation about ${label(medicine)}`} key={order.id}>
+              <OrderChat
+                orderId={order.id}
+                viewerId={patientId}
+                participantLabel="Mani, Benin City"
+                title={`${label(medicine)} · requested ${formatDate(order.requested_at)}`}
+                messages={messagesByOrder.get(order.id) ?? []}
+              />
+            </section>
+          );
+        })}
+      </MessagesLayout>
+    </div>
   );
 }

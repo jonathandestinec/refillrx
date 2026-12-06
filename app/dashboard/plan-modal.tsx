@@ -3,16 +3,17 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 
+import { ArrowUpRight } from "@/app/components/icons";
 import NewPlanForm, { type MedicineOption } from "@/app/dashboard/plans/new/new-plan-form";
 
 // Registration happens in a modal on the dashboard: the patient picks the
 // medicine and routine, saves the draft, and is returned to the dashboard where
 // the payment step waits. The /dashboard/plans/new page stays as the standalone
-// route (used by the sidebar link and as a no-JS fallback).
+// route (used by the header link and as a no-JS fallback).
 export default function NewPlanModal({
   medicines,
   label = "Register a refill plan",
-  className = "button button--dark",
+  className = "start-cta start-cta--compact start-cta--ink",
 }: {
   medicines: MedicineOption[];
   label?: string;
@@ -41,7 +42,8 @@ export default function NewPlanModal({
   return (
     <>
       <button className={className} type="button" onClick={() => setOpen(true)}>
-        {label} <span aria-hidden="true">↗</span>
+        <span className="start-cta__label">{label}</span>
+        <span className="start-cta__arrow"><ArrowUpRight /></span>
       </button>
       <dialog
         className="plan-modal"
@@ -55,21 +57,18 @@ export default function NewPlanModal({
       >
         <div className="plan-modal__heading">
           <div>
-            <p className="eyebrow">Register a refill plan</p>
+            <p className="account-eyebrow">Register a refill plan</p>
             <h2 id="plan-modal-title">Save the routine once.</h2>
           </div>
           <button className="plan-modal__close" type="button" aria-label="Close" onClick={close}>
-            ✕
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" /></svg>
           </button>
         </div>
         <p className="plan-modal__lede">
           Tell Mani what you take and when you expect to need it. Availability and pricing are confirmed privately after review.
         </p>
         {medicines.length === 0 ? (
-          <div className="account-empty-state" role="alert">
-            <strong>Medicine list unavailable.</strong>
-            <span>Refresh the page and try again.</span>
-          </div>
+          <p className="form-error" role="alert">The medicine list could not load. Refresh the page and try again.</p>
         ) : (
           <NewPlanForm medicines={medicines} onSuccess={handleSuccess} />
         )}

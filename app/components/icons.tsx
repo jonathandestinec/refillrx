@@ -1,4 +1,4 @@
-// Small stroke icons shared by the homepage sections.
+// Small stroke icons shared across the site.
 type IconProps = { size?: number; className?: string };
 
 export function ArrowUpRight({ size = 20, className }: IconProps) {
