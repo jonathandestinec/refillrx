@@ -1,11 +1,11 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100">
-  <rect width="100" height="100" rx="23" fill="#0d0d0c"/>
-  <g transform="translate(15 15) scale(.7)">
-    <rect x="36.5" y="7" width="27" height="27" rx="6" fill="#fff"/>
-    <rect x="7" y="36.5" width="27" height="27" rx="6" fill="#fff"/>
-    <rect x="36.5" y="36.5" width="27" height="27" rx="6" fill="#fff"/>
-    <rect x="36.5" y="66" width="27" height="27" rx="6" fill="#fff"/>
-    <rect x="66" y="36.5" width="27" height="27" rx="6" fill="#d6f45b"/>
-    <circle cx="79.5" cy="50" r="5.5" fill="#0d0d0c"/>
-  </g>
+<rect width="100" height="100" rx="23" fill="#111111"/>
+<g transform="translate(15 15) scale(0.7)">
+<rect x="36.5" y="7" width="27" height="27" rx="6" fill="#fff"/>
+<rect x="7" y="36.5" width="27" height="27" rx="6" fill="#fff"/>
+<rect x="36.5" y="36.5" width="27" height="27" rx="6" fill="#fff"/>
+<rect x="36.5" y="66" width="27" height="27" rx="6" fill="#fff"/>
+<rect x="66" y="36.5" width="27" height="27" rx="6" fill="#f2a6e6"/>
+<circle cx="79.5" cy="50" r="5.5" fill="#111"/>
+</g>
 </svg>

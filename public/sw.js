@@ -1,4 +1,4 @@
-const CACHE_NAME = "refillrx-shell-v6";
+const CACHE_NAME = "refillrx-shell-v7";
 const IS_DEVELOPMENT =
   new URL(self.location.href).searchParams.has("dev") ||
   self.location.hostname === "localhost" ||
