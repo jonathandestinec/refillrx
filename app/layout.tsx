@@ -5,6 +5,7 @@ import "./styles.css";
 import "./styles/home.css";
 import "./styles/auth.css";
 import "./styles/account.css";
+import "./styles/app.css";
 
 import PwaRegister from "./components/pwa-register";
 

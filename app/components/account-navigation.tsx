@@ -2,52 +2,64 @@
 
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
+import type { ReactNode } from "react";
 
-import BrandMark from "./brand-mark";
-import { Menu } from "./icons";
 import { useLiveChannel } from "./use-live-channel";
 
 type AccountRole = "patient" | "pharmacist";
+type BadgeKind = "notifications" | "messages";
+type NavigationItem = { href: string; label: string; short: string; icon: ReactNode; badge?: BadgeKind };
 
-const navigation: Record<AccountRole, Array<{ href: string; label: string; badge?: "notifications" | "messages" }>> = {
+const icon = (d: string) => (
+  <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={d} /></svg>
+);
+const icons = {
+  home: icon("M3 11l9-8 9 8v9a1 1 0 0 1-1 1h-5v-6h-6v6H4a1 1 0 0 1-1-1z"),
+  list: icon("M9 6h11M9 12h11M9 18h11M4.5 6h.01M4.5 12h.01M4.5 18h.01"),
+  chat: icon("M4 5h16v11H8l-4 4z"),
+  bell: icon("M6 16V11a6 6 0 0 1 12 0v5l1.5 2h-15zM10 20a2 2 0 0 0 4 0"),
+  plus: icon("M12 5v14M5 12h14"),
+  past: icon("M3 12a9 9 0 1 0 3-6.7M3 4v4h4M12 7v5l3 2"),
+};
+
+const navigation: Record<AccountRole, NavigationItem[]> = {
   patient: [
-    { href: "/dashboard", label: "Overview" },
-    { href: "/dashboard/plans/new", label: "New refill plan" },
-    { href: "/dashboard/notifications", label: "Notifications", badge: "notifications" },
-    { href: "/dashboard/messages", label: "Messages", badge: "messages" },
-    { href: "/dashboard#history", label: "Refill history" },
+    { href: "/dashboard", label: "My refills", short: "Home", icon: icons.home },
+    { href: "/dashboard/messages", label: "Messages", short: "Chat", icon: icons.chat, badge: "messages" },
+    { href: "/dashboard/notifications", label: "Notifications", short: "Alerts", icon: icons.bell, badge: "notifications" },
+    { href: "/dashboard/plans/new", label: "Add medicine", short: "Add", icon: icons.plus },
   ],
   pharmacist: [
-    { href: "/pharmacy", label: "Queue" },
-    { href: "/pharmacy/notifications", label: "Notifications", badge: "notifications" },
-    { href: "/pharmacy/messages", label: "Messages", badge: "messages" },
-    { href: "/pharmacy#history", label: "Recent outcomes" },
+    { href: "/pharmacy", label: "Requests", short: "Requests", icon: icons.list },
+    { href: "/pharmacy/messages", label: "Messages", short: "Chat", icon: icons.chat, badge: "messages" },
+    { href: "/pharmacy/notifications", label: "Notifications", short: "Alerts", icon: icons.bell, badge: "notifications" },
+    { href: "/pharmacy/history", label: "Past requests", short: "Past", icon: icons.past },
   ],
 };
 
-type BadgeKind = "notifications" | "messages";
-type NavigationItem = { href: string; label: string; badge?: BadgeKind };
-
+/**
+ * The account header: labelled tabs with icons on wide screens; on phones a
+ * slim top row (wordmark, sign out) and a labelled tab bar fixed to the bottom.
+ */
 export default function AccountNavigation({
   role,
   userId,
   unreadMessages = 0,
   unreadNotifications = 0,
-  tone = "light",
 }: {
   role: AccountRole;
   userId: string;
   unreadMessages?: number;
   unreadNotifications?: number;
-  /** Matches the page behind the header: paper, black (messages, pharmacy) or the sky gradient. */
+  /** Kept for older callers; every account page now uses the light header. */
   tone?: "light" | "dark" | "glass";
 }) {
   const pathname = usePathname();
   const router = useRouter();
-  const items: NavigationItem[] = navigation[role];
+  const items = navigation[role];
 
   // Server render computes each count from policies; refreshing the route
-  // payload keeps the header badges exact.
+  // payload keeps the badges exact.
   useLiveChannel(
     userId ? `refillrx-badges-${role}-${userId}` : null,
     (channel) => channel
@@ -58,51 +70,42 @@ export default function AccountNavigation({
     () => router.refresh(),
   );
 
-  const totalUnread = unreadMessages + unreadNotifications;
   const badgeFor = (item: NavigationItem) => {
     if (!item.badge) return null;
     const count = item.badge === "notifications" ? unreadNotifications : unreadMessages;
     if (count <= 0) return null;
     const noun = item.badge === "messages" ? (count === 1 ? "message" : "messages") : count === 1 ? "notification" : "notifications";
-    return <span className="account-bar__badge" aria-label={`${count} unread ${noun}`}>{count}</span>;
+    return <span className="app-badge" aria-label={`${count} unread ${noun}`}>{count}</span>;
   };
-  const links = items.map((item) => {
-    const itemPath = item.href.split("#")[0];
-    const active = !item.href.includes("#") && pathname === itemPath;
-    return (
-      <Link className="account-bar__link" href={item.href} key={item.href} aria-current={active ? "page" : undefined}>
-        {item.label}
-        {badgeFor(item)}
-      </Link>
-    );
-  });
-  const signOut = (
-    <form action="/auth/signout" method="post">
-      <button className="account-bar__signout" type="submit">Sign out</button>
-    </form>
-  );
+  const isActive = (item: NavigationItem) => pathname === item.href;
+  const label = role === "patient" ? "Patient account" : "Pharmacy workspace";
+  const home = role === "patient" ? "/dashboard" : "/pharmacy";
 
   return (
-    <header className={`account-bar account-bar--${tone}`}>
-      <BrandMark href={role === "patient" ? "/dashboard" : "/pharmacy"} tone={tone === "dark" ? "light" : "dark"} />
-      <nav className="account-bar__nav" aria-label={role === "patient" ? "Patient account" : "Pharmacy workspace"}>{links}</nav>
-      <div className="account-bar__who">
-        <span className="account-bar__who-label">{role === "patient" ? "Patient account" : "Pharmacy · Mani, Benin City"}</span>
-        {signOut}
-      </div>
-      <details className="account-bar__menu">
-        <summary aria-label={totalUnread > 0 ? `Open menu, ${totalUnread} unread` : "Open menu"}>
-          <Menu />
-          {totalUnread > 0 && <span className="account-bar__dot" aria-hidden="true" />}
-        </summary>
-        <div className="account-bar__menu-panel">
-          <nav aria-label={role === "patient" ? "Patient account" : "Pharmacy workspace"}>{links}</nav>
-          <div className="account-bar__menu-foot">
-            <span>{role === "patient" ? "Patient account" : "Pharmacy workspace · Mani, Benin City"}</span>
-            {signOut}
-          </div>
+    <>
+      <header className="app-top">
+        <Link className="app-word" href={home}>RefillRx</Link>
+        <nav className="app-tabs" aria-label={label}>
+          {items.map((item) => (
+            <Link className="app-tab" href={item.href} key={item.href} aria-current={isActive(item) ? "page" : undefined}>
+              {item.icon}{item.label}{badgeFor(item)}
+            </Link>
+          ))}
+        </nav>
+        <div className={`app-who${role === "pharmacist" ? " app-who--named" : ""}`}>
+          {role === "pharmacist" && <span className="app-who__name">Mani, Benin City</span>}
+          <form action="/auth/signout" method="post">
+            <button className="app-out" type="submit">Sign out</button>
+          </form>
         </div>
-      </details>
-    </header>
+      </header>
+      <nav className="app-bar" aria-label={label}>
+        {items.map((item) => (
+          <Link href={item.href} key={item.href} aria-current={isActive(item) ? "page" : undefined}>
+            {item.icon}<span>{item.short}</span>{badgeFor(item)}
+          </Link>
+        ))}
+      </nav>
+    </>
   );
 }

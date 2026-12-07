@@ -14,10 +14,13 @@ export default function NewPlanModal({
   medicines,
   label = "Register a refill plan",
   className = "start-cta start-cta--compact",
+  variant = "primary",
 }: {
   medicines: MedicineOption[];
   label?: string;
   className?: string;
+  /** "secondary" is the outlined pill used for "Add another medicine". */
+  variant?: "primary" | "secondary";
 }) {
   const dialogRef = useRef<HTMLDialogElement>(null);
   const [open, setOpen] = useState(false);
@@ -41,10 +44,17 @@ export default function NewPlanModal({
 
   return (
     <>
-      <button className={className} type="button" onClick={() => setOpen(true)}>
-        <span className="start-cta__label">{label}</span>
-        <span className="start-cta__arrow"><Capsule /></span>
-      </button>
+      {variant === "secondary" ? (
+        <button className="app-sec" type="button" onClick={() => setOpen(true)}>
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14" /></svg>
+          {label}
+        </button>
+      ) : (
+        <button className={className} type="button" onClick={() => setOpen(true)}>
+          <span className="start-cta__label">{label}</span>
+          <span className="start-cta__arrow"><Capsule /></span>
+        </button>
+      )}
       <dialog
         className="plan-modal"
         ref={dialogRef}

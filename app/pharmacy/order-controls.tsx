@@ -2,9 +2,9 @@
 
 import { startTransition, useActionState, useEffect, useState } from "react";
 
-import { ArrowUpRight } from "@/app/components/icons";
-import { reviewRefillOrder, updateRefillOrderStatus, type OrderStatusState } from "@/app/actions/refill-orders";
+import { reviewAndMarkReady, updateRefillOrderStatus, type OrderStatusState } from "@/app/actions/refill-orders";
 import { isOlder, useLiveChannel } from "@/app/components/use-live-channel";
+import { formatDateTime } from "@/lib/date-format";
 
 type OrderControlsProps = {
   orderId: string;
@@ -13,45 +13,54 @@ type OrderControlsProps = {
   privatePriceAmount: number | null;
   reviewedAt: string | null;
   referencePrice: number | null;
+  readyAt: string | null;
+  patientFirst: string;
+  /** Called when this request leaves the open list (collected or cancelled). */
+  onClosed?: (message: string) => void;
 };
 
-export default function OrderControls({ orderId, status, availabilityConfirmed, privatePriceAmount, reviewedAt, referencePrice }: OrderControlsProps) {
-  const [statusState, statusAction, statusPending] = useActionState(updateRefillOrderStatus, null as OrderStatusState);
-  const [reviewState, reviewAction, reviewPending] = useActionState(reviewRefillOrder, null as OrderStatusState);
-  const [liveOrder, setLiveOrder] = useState({ status, availabilityConfirmed, privatePriceAmount, reviewedAt, updatedAt: null as string | null });
-  const [availability, setAvailability] = useState(() => {
-    if (reviewedAt) return availabilityConfirmed ? "confirmed" : "unavailable";
-    return "";
-  });
+const naira = (amount: number) => `₦${amount.toLocaleString()}`;
 
-  // The pharmacist's own actions are the fastest truth: reflect the returned
-  // order state immediately; realtime covers the patient-side view.
+function Primary({ label, pending, disabled }: { label: string; pending?: boolean; disabled?: boolean }) {
+  return (
+    <button className="app-pri" type="submit" disabled={pending || disabled}>
+      <span className="app-pri__l">{pending ? "Saving…" : label}</span>
+      <span className="app-pri__c" aria-hidden="true">
+        <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round"><path d="M5 12l5 5L20 7" /></svg>
+      </span>
+    </button>
+  );
+}
+
+/**
+ * The "Next" box on a request: one clear step for each status, written for the
+ * pharmacist, plus a quieter way to cancel.
+ */
+export default function OrderControls({ orderId, status, availabilityConfirmed, privatePriceAmount, reviewedAt, referencePrice, readyAt, patientFirst, onClosed }: OrderControlsProps) {
+  const [statusState, statusAction, statusPending] = useActionState(updateRefillOrderStatus, null as OrderStatusState);
+  const [readyState, readyAction, readyPending] = useActionState(reviewAndMarkReady, null as OrderStatusState);
+  const [liveOrder, setLiveOrder] = useState({ status, availabilityConfirmed, privatePriceAmount, reviewedAt, updatedAt: null as string | null });
+  const [availability, setAvailability] = useState(() => (reviewedAt && availabilityConfirmed ? "confirmed" : ""));
+
+  // The pharmacist's own action is the fastest truth; realtime covers the rest.
   useEffect(() => {
-    if (reviewState?.success && reviewState.order) {
+    for (const result of [statusState, readyState]) {
+      if (!result?.success || !result.order) continue;
+      const order = result.order;
       startTransition(() => {
         setLiveOrder((current) => ({
-          status: reviewState.order!.status,
-          availabilityConfirmed: reviewState.order!.availability_confirmed,
-          privatePriceAmount: reviewState.order!.private_price_amount,
+          status: order.status,
+          availabilityConfirmed: order.availability_confirmed,
+          privatePriceAmount: order.private_price_amount,
           reviewedAt: current.reviewedAt ?? new Date().toISOString(),
-          updatedAt: reviewState.order!.updated_at ?? current.updatedAt,
+          updatedAt: order.updated_at ?? current.updatedAt,
         }));
       });
+      if (order.status === "completed" || order.status === "cancelled") onClosed?.(result.message ?? "");
     }
-  }, [reviewState]);
-  useEffect(() => {
-    if (statusState?.success && statusState.order) {
-      startTransition(() => {
-        setLiveOrder((current) => ({
-          status: statusState.order!.status,
-          availabilityConfirmed: current.availabilityConfirmed,
-          privatePriceAmount: current.privatePriceAmount,
-          reviewedAt: current.reviewedAt,
-          updatedAt: statusState.order!.updated_at ?? current.updatedAt,
-        }));
-      });
-    }
-  }, [statusState]);
+    // onClosed is a fresh closure each render; only results should re-run this.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [statusState, readyState]);
 
   type OrderRow = { status?: string; availability_confirmed?: boolean; private_price_amount?: number | null; reviewed_at?: string | null; updated_at?: string | null };
   const applyOrder = (order: OrderRow, force = false) =>
@@ -87,76 +96,110 @@ export default function OrderControls({ orderId, status, availabilityConfirmed, 
     },
   );
 
-  const nextStatus = liveOrder.status === "requested" ? "reviewing" : liveOrder.status === "reviewing" ? "ready" : "completed";
-  const nextLabel = liveOrder.status === "requested" ? "Start review" : liveOrder.status === "reviewing" ? "Mark ready for pickup" : "Mark collected";
-  const reviewComplete = Boolean(liveOrder.reviewedAt && liveOrder.availabilityConfirmed && liveOrder.privatePriceAmount !== null);
+  const current = liveOrder.status;
+  const feedback = (result: OrderStatusState) =>
+    result?.message ? <p className={result.success ? "ph-feedback" : "form-error"} role={result.success ? "status" : "alert"}>{result.message}</p> : null;
+  const outOfStock = availability === "unavailable";
 
   return (
-    <>
-      <span className="ticket__chip">Pharmacist review</span>
-      {["requested", "reviewing"].includes(liveOrder.status) ? (
-        <form className="review" action={reviewAction}>
-          <p>Confirm availability and the private medicine price before marking this request ready.</p>
-          <input type="hidden" name="order_id" value={orderId} />
-          <fieldset className="review__choice">
-            <legend>Availability</legend>
-            <div>
-              {[
-                { value: "confirmed", label: "Available" },
-                { value: "unavailable", label: "Unavailable" },
-              ].map((option) => (
-                <label className="review__radio" key={option.value}>
-                  <input
-                    type="radio"
-                    name="availability"
-                    value={option.value}
-                    checked={availability === option.value}
-                    onChange={(event) => setAvailability(event.target.value)}
-                    required
-                  />
-                  {option.label}
-                </label>
-              ))}
-            </div>
-          </fieldset>
-          <label className="review__field" htmlFor={`price-${orderId}`}>
-            <span>Confirmed medicine price (₦){referencePrice ? ` · reference ₦${referencePrice.toLocaleString()}` : ""}</span>
-            <input
-              id={`price-${orderId}`}
-              name="private_price_amount"
-              type="number"
-              inputMode="numeric"
-              min="0"
-              step="1"
-              defaultValue={liveOrder.privatePriceAmount ?? referencePrice ?? ""}
-              placeholder="Enter confirmed price"
-              disabled={availability !== "confirmed"}
-              required
-            />
-          </label>
-          <button className="review__save" type="submit" disabled={reviewPending}>
-            {reviewPending ? "Saving review…" : "Save private review"}
-          </button>
-          {reviewState?.message && <p className={reviewState.success ? "review__feedback" : "form-error"} role="status">{reviewState.message}</p>}
-        </form>
-      ) : (
-        <p className="review__ready">
-          {liveOrder.privatePriceAmount !== null ? `Ready at ₦${liveOrder.privatePriceAmount.toLocaleString()}. ` : "Ready for pickup. "}
-          Mark it collected when the patient picks it up.
-        </p>
+    <div className="ph-next" aria-labelledby={`next-${orderId}`}>
+      {current === "requested" && (
+        <>
+          <h3 id={`next-${orderId}`}>Next: start checking this request</h3>
+          <p>{patientFirst} will see that Mani is checking stock and price.</p>
+          <form className="ph-actions" action={statusAction}>
+            <input type="hidden" name="order_id" value={orderId} />
+            <input type="hidden" name="status" value="reviewing" />
+            <Primary label="Start checking" pending={statusPending} />
+          </form>
+        </>
       )}
-      <form className="review__actions" action={statusAction}>
-        <input type="hidden" name="order_id" value={orderId} />
-        {nextStatus === "ready" && !reviewComplete ? (
-          <button className="review__next" disabled type="button">Save the review before pickup</button>
-        ) : (
-          <button className="review__next" name="status" value={nextStatus} type="submit" disabled={statusPending}>
-            {statusPending ? "Saving…" : nextLabel} {!statusPending && <ArrowUpRight size={18} />}
-          </button>
-        )}
-        <button className="review__cancel" name="status" value="cancelled" type="submit" disabled={statusPending}>Cancel request</button>
-      </form>
-      {statusState?.message && <p className={statusState.success ? "review__feedback" : "form-error"} role="status">{statusState.message}</p>}
-    </>
+
+      {current === "reviewing" && (
+        <>
+          <h3 id={`next-${orderId}`}>Next: confirm stock and price</h3>
+          <p>Answer both, then mark it ready. {patientFirst} gets a notification with the price.</p>
+          <form action={readyAction}>
+            <input type="hidden" name="order_id" value={orderId} />
+            <fieldset className="ph-q">
+              <legend>Is it in stock?</legend>
+              <div className="ph-opts">
+                {[
+                  { value: "confirmed", label: "Yes, in stock" },
+                  { value: "unavailable", label: "No, out of stock" },
+                ].map((option) => (
+                  <label className={`ph-opt${availability === option.value ? " is-on" : ""}`} key={option.value}>
+                    <input
+                      type="radio"
+                      name="availability"
+                      value={option.value}
+                      checked={availability === option.value}
+                      onChange={(event) => setAvailability(event.target.value)}
+                      required
+                    />
+                    {option.label}
+                  </label>
+                ))}
+              </div>
+            </fieldset>
+            {outOfStock ? (
+              <p className="ph-warn">This cancels the request and tells {patientFirst} the medicine is out of stock. You can still message them about alternatives.</p>
+            ) : (
+              <div className="ph-field">
+                <label htmlFor={`price-${orderId}`}>Price for the patient (₦)</label>
+                <input
+                  id={`price-${orderId}`}
+                  name="private_price_amount"
+                  type="number"
+                  inputMode="numeric"
+                  min="1"
+                  step="1"
+                  defaultValue={liveOrder.privatePriceAmount ?? referencePrice ?? ""}
+                  aria-describedby={`price-hint-${orderId}`}
+                  required
+                />
+                <small id={`price-hint-${orderId}`}>
+                  {referencePrice ? `Reference price ${naira(referencePrice)}. ` : ""}{patientFirst} sees this price.
+                </small>
+              </div>
+            )}
+            <div className="ph-actions">
+              <Primary label={outOfStock ? `Tell ${patientFirst} it’s out of stock` : "Mark ready for pickup"} pending={readyPending} />
+            </div>
+          </form>
+          {feedback(readyState)}
+        </>
+      )}
+
+      {current === "ready" && (
+        <>
+          <h3 id={`next-${orderId}`}>Next: hand it over</h3>
+          <p>
+            Ready{readyAt ? ` since ${formatDateTime(readyAt)}` : ""}
+            {liveOrder.privatePriceAmount !== null ? ` at ${naira(liveOrder.privatePriceAmount)}` : ""}. When {patientFirst} collects it, mark it collected.
+          </p>
+          <form className="ph-actions" action={statusAction}>
+            <input type="hidden" name="order_id" value={orderId} />
+            <input type="hidden" name="status" value="completed" />
+            <Primary label="Mark as collected" pending={statusPending} />
+          </form>
+        </>
+      )}
+
+      {(current === "requested" || current === "reviewing" || current === "ready") && (
+        <form
+          className="ph-cancel-row"
+          action={statusAction}
+          onSubmit={(event) => {
+            if (!window.confirm(`Cancel this request? ${patientFirst} will be told it was cancelled.`)) event.preventDefault();
+          }}
+        >
+          <input type="hidden" name="order_id" value={orderId} />
+          <input type="hidden" name="status" value="cancelled" />
+          <button className="ph-cancel" type="submit" disabled={statusPending}>Cancel this request</button>
+        </form>
+      )}
+      {feedback(statusState)}
+    </div>
   );
 }

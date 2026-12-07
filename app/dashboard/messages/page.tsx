@@ -4,7 +4,7 @@ import { redirect } from "next/navigation";
 
 import AccountNavigation from "@/app/components/account-navigation";
 import { ArrowUpRight } from "@/app/components/icons";
-import MessagesLayout, { MessagesBackdrop, type ThreadSummary } from "@/app/components/messages-layout";
+import MessagesLayout, { type ThreadSummary } from "@/app/components/messages-layout";
 import OrderChat from "@/app/components/order-chat";
 import { formatDate } from "@/lib/date-format";
 import { createClient } from "@/lib/supabase/server";
@@ -71,10 +71,9 @@ export default async function PatientMessagesPage() {
   }));
 
   return (
-    <div className="account account--dark">
-      <MessagesBackdrop />
+    <div className="account account--paper app">
       <a className="skip-link" href="#account-main">Skip to main content</a>
-      <AccountNavigation role="patient" tone="dark" userId={patientId} unreadMessages={unreadMessages} unreadNotifications={unreadNotifications} />
+      <AccountNavigation role="patient" userId={patientId} unreadMessages={unreadMessages} unreadNotifications={unreadNotifications} />
       <MessagesLayout
         eyebrow="Patient messages"
         title="Messages about your active refills."

@@ -51,7 +51,7 @@ export default async function PharmacyNotificationsPage() {
     <div className="account account--sky">
       <NotificationsBackdrop />
       <a className="skip-link" href="#account-main">Skip to main content</a>
-      <AccountNavigation role="pharmacist" tone="glass" userId={pharmacistId} unreadMessages={unreadMessages} unreadNotifications={unreadCount} />
+      <AccountNavigation role="pharmacist" userId={pharmacistId} unreadMessages={unreadMessages} unreadNotifications={unreadCount} />
       <LiveRefresh userId={pharmacistId} channelName="refillrx-pharmacy-notifications" />
       <NotificationsCard
         rows={rows}

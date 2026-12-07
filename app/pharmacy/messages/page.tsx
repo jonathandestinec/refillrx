@@ -2,7 +2,7 @@ import { connection } from "next/server";
 import { redirect } from "next/navigation";
 
 import AccountNavigation from "@/app/components/account-navigation";
-import MessagesLayout, { MessagesBackdrop, type ThreadSummary } from "@/app/components/messages-layout";
+import MessagesLayout, { type ThreadSummary } from "@/app/components/messages-layout";
 import OrderChat from "@/app/components/order-chat";
 import { createClient } from "@/lib/supabase/server";
 
@@ -61,10 +61,9 @@ export default async function PharmacyMessagesPage() {
   }));
 
   return (
-    <div className="account account--dark">
-      <MessagesBackdrop />
+    <div className="account account--paper app">
       <a className="skip-link" href="#account-main">Skip to main content</a>
-      <AccountNavigation role="pharmacist" tone="dark" userId={pharmacistId} unreadMessages={unreadMessages} />
+      <AccountNavigation role="pharmacist" userId={pharmacistId} unreadMessages={unreadMessages} />
       <MessagesLayout
         eyebrow="Pharmacy messages"
         title="Conversations attached to active refills."

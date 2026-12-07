@@ -52,7 +52,7 @@ export default async function NotificationsPage() {
     <div className="account account--sky">
       <NotificationsBackdrop />
       <a className="skip-link" href="#account-main">Skip to main content</a>
-      <AccountNavigation role="patient" tone="glass" userId={patientId} unreadMessages={unreadMessages} unreadNotifications={unreadCount} />
+      <AccountNavigation role="patient" userId={patientId} unreadMessages={unreadMessages} unreadNotifications={unreadCount} />
       <LiveRefresh userId={patientId} channelName="refillrx-patient-notifications" />
       <NotificationsCard
         rows={rows}

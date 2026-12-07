@@ -238,6 +238,31 @@ export async function reviewRefillOrder(
   _previousState: OrderStatusState,
   formData: FormData,
 ): Promise<OrderStatusState> {
+  return saveReview(formData, true);
+}
+
+/**
+ * The pharmacist's single "Mark ready for pickup" step: saves stock and price,
+ * then moves the order to ready. The patient gets one notification (ready)
+ * rather than two. An out-of-stock answer cancels the request as before.
+ */
+export async function reviewAndMarkReady(
+  _previousState: OrderStatusState,
+  formData: FormData,
+): Promise<OrderStatusState> {
+  const confirmed = text(formData, "availability") === "confirmed";
+  const review = await saveReview(formData, !confirmed);
+  if (!review?.success || !confirmed) return review;
+  const next = new FormData();
+  next.set("order_id", text(formData, "order_id"));
+  next.set("status", "ready");
+  const ready = await updateRefillOrderStatus(null, next);
+  return ready?.success
+    ? { ...ready, message: "Marked ready. The patient has been told the price." }
+    : { ...ready, message: `Stock and price are saved, but the order is not ready yet: ${ready?.message ?? "please try again."}` };
+}
+
+async function saveReview(formData: FormData, notify: boolean): Promise<OrderStatusState> {
   const supabase = await createClient();
   const { data: claimsData } = await supabase.auth.getClaims();
   const pharmacistId = claimsData?.claims?.sub;
@@ -294,7 +319,7 @@ export async function reviewRefillOrder(
     return { message: "We could not save that review. Please try again." };
   }
 
-  if (order.patient_id) {
+  if (notify && order.patient_id) {
     const body = availability === "confirmed"
       ? "Mani confirmed availability and set a private price on your refill."
       : "Mani could not source this medicine. Your request was cancelled; message Mani for alternatives.";

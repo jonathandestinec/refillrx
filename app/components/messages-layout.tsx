@@ -14,7 +14,7 @@ export type ThreadSummary = {
 
 const statusLabel = (status: string) => (status === "ready" ? "Ready for pickup" : status === "reviewing" ? "In review" : "Requested");
 
-/** Black messages page: intro and one card per active refill on the left, the conversations on the right. */
+/** Messages page: intro and one card per active refill on the left, the conversations on the right. */
 export default function MessagesLayout({
   eyebrow,
   title,
@@ -31,7 +31,7 @@ export default function MessagesLayout({
   children: ReactNode;
 }) {
   return (
-    <main className="account-main messages" id="account-main" tabIndex={-1}>
+    <main className="app-main messages" id="account-main" tabIndex={-1}>
       <div className="messages__aside">
         <div className="account-intro">
           <p className="account-eyebrow">{eyebrow}</p>
@@ -60,14 +60,5 @@ export default function MessagesLayout({
       </div>
       <div className="messages__threads">{threads.length ? children : empty}</div>
     </main>
-  );
-}
-
-export function MessagesBackdrop() {
-  return (
-    <svg className="messages-swirl" aria-hidden="true" viewBox="0 0 1000 900" preserveAspectRatio="xMidYMid slice">
-      <path d="M360 900C160 780 210 470 450 390s470 40 500 210-190 230-380 140S360 380 580 130" fill="none" stroke="#171717" strokeWidth="70" strokeLinecap="round" />
-      <circle cx="640" cy="90" r="52" fill="#171717" />
-    </svg>
   );
 }
